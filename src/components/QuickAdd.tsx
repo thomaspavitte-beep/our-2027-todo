@@ -139,7 +139,7 @@ export function QuickAdd({
             if (!expanded) setExpanded(true);
           }}
           placeholder="Add a task or idea…"
-          className="w-full bg-transparent text-[15px] font-medium text-[#1E1C1A] placeholder:font-normal placeholder:text-[#989186] focus:outline-none dark:text-[#F2EFE9] dark:placeholder:text-[#787269]"
+          className="w-full bg-transparent text-base font-medium text-[#1E1C1A] placeholder:font-normal placeholder:text-[#989186] focus:outline-none dark:text-[#F2EFE9] dark:placeholder:text-[#787269]"
         />
 
         {rawText.trim() && (
@@ -286,7 +286,7 @@ export function QuickAdd({
             </button>
 
             {showDateMenu && (
-              <div className="paper-card animate-fade-up absolute right-0 top-full z-30 mt-1.5 w-52 rounded-xl p-2 shadow-xl sm:left-0 sm:right-auto">
+              <div className="paper-card animate-fade-up absolute right-0 top-full z-30 mt-1.5 w-60 rounded-xl p-2 shadow-xl sm:left-0 sm:right-auto">
                 <div className="grid grid-cols-2 gap-1">
                   {[
                     { label: 'Today', date: todayIso() },
