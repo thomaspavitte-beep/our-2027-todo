@@ -1,0 +1,14 @@
+rules_version = '2';
+
+// Replace the two email addresses below with your Google email and Jasmine's Google email,
+// then paste into Firebase Console → Firestore Database → Rules.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /households/{householdId}/{document=**} {
+      allow read, write: if request.auth != null && (
+        request.auth.token.email == "YOUR_EMAIL@gmail.com" ||
+        request.auth.token.email == "JASMINE_EMAIL@gmail.com"
+      );
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "name": "Our 2027 — Shared Action List",
+  "short_name": "Our 2027",
+  "description": "A calm, shared 2027 brain dump and action list for two.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#FAF8F4",
+  "theme_color": "#FAF8F4",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

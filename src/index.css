@@ -1,0 +1,97 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', sans-serif;
+    --font-serif: 'Instrument Serif', Georgia, 'Times New Roman', serif;
+  }
+
+  html {
+    font-family: var(--font-sans);
+    background-color: #FAF8F4;
+    color: #1E1C1A;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html.dark {
+    background-color: #161513;
+    color: #F2EFE9;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background-color: #FAF8F4;
+    color: #1E1C1A;
+  }
+
+  html.dark body {
+    background-color: #161513;
+    color: #F2EFE9;
+  }
+}
+
+.font-editorial {
+  font-family: var(--font-serif);
+}
+
+.paper-card {
+  background-color: #FFFFFF;
+  border: 1px solid #EAE4DA;
+  box-shadow: 0 1px 2px rgba(30, 28, 26, 0.035), 0 4px 14px -6px rgba(30, 28, 26, 0.04);
+}
+
+.dark .paper-card {
+  background-color: #211F1C;
+  border: 1px solid #302C27;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25), 0 6px 18px -8px rgba(0, 0, 0, 0.35);
+}
+
+@keyframes checkPop {
+  0% {
+    transform: scale(0.85);
+  }
+  50% {
+    transform: scale(1.14);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.animate-check-pop {
+  animation: checkPop 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-up {
+  animation: fadeSlideUp 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Subtle warm scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(110, 104, 95, 0.22);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(110, 104, 95, 0.38);
+}
