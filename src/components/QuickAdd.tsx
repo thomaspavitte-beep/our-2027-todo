@@ -108,7 +108,7 @@ export function QuickAdd({
     inputRef.current?.focus();
   };
 
-  const myName = settings.profiles.me.name || 'Me';
+  const myName = settings.profiles.me.name || 'Thomas';
   const partnerName = settings.profiles.partner.name || 'Jasmine';
 
   const catStyle = CATEGORY_COLOR_STYLES[effectiveCategory?.color ?? 'stone'];

@@ -20,7 +20,7 @@ export function ActivityDrawer({
   if (!open) return null;
 
   const getName = (actor: ActivityItem['actor']) =>
-    settings.profiles[actor]?.name || (actor === 'me' ? 'Me' : 'Jasmine');
+    settings.profiles[actor]?.name || (actor === 'me' ? 'Thomas' : 'Jasmine');
 
   const getMeta = (item: ActivityItem) => {
     switch (item.type) {

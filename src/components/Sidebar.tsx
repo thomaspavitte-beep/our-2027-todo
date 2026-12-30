@@ -65,7 +65,7 @@ export function Sidebar({
     },
   ];
 
-  const myName = settings.profiles.me.name || 'Me';
+  const myName = settings.profiles.me.name || 'Thomas';
   const partnerName = settings.profiles.partner.name || 'Jasmine';
   const isDark =
     settings.theme === 'dark' ||

@@ -24,7 +24,7 @@ export function TaskRow({
 }: TaskRowProps) {
   const due = getDueStatus(task.dueDate);
   const completedSubtasks = task.subtasks.filter((s) => s.done).length;
-  const myName = settings.profiles.me.name || 'Me';
+  const myName = settings.profiles.me.name || 'Thomas';
   const partnerName = settings.profiles.partner.name || 'Jasmine';
 
   const catStyle = category ? CATEGORY_COLOR_STYLES[category.color] : CATEGORY_COLOR_STYLES.stone;

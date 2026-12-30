@@ -64,7 +64,7 @@ export function TaskDetailDrawer({
 
   if (!task) return null;
 
-  const myName = settings.profiles.me.name || 'Me';
+  const myName = settings.profiles.me.name || 'Thomas';
   const partnerName = settings.profiles.partner.name || 'Jasmine';
   const creatorName = settings.profiles[task.createdBy]?.name || task.createdBy;
 

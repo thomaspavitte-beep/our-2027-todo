@@ -41,7 +41,7 @@ const ACTIVE_PERSON_KEY = 'our2027_active_person_v1';
 export const DEFAULT_SETTINGS: HouseholdSettings = {
   appTitle: 'Our 2027',
   profiles: {
-    me: { name: 'Me', email: 'thomaspavitte@gmail.com' },
+    me: { name: 'Thomas', email: 'thomaspavitte@gmail.com' },
     partner: { name: 'Jasmine', email: '' },
   },
   categories: DEFAULT_CATEGORIES,
@@ -77,10 +77,14 @@ function loadJson<T>(key: string, fallback: () => T): T {
 
 function mergeSettings(raw: Partial<HouseholdSettings> | null): HouseholdSettings {
   if (!raw) return DEFAULT_SETTINGS;
+  const rawMe = { ...DEFAULT_SETTINGS.profiles.me, ...(raw.profiles?.me || {}) };
+  if (!rawMe.name || rawMe.name === 'Me') {
+    rawMe.name = 'Thomas';
+  }
   return {
     appTitle: raw.appTitle || DEFAULT_SETTINGS.appTitle,
     profiles: {
-      me: { ...DEFAULT_SETTINGS.profiles.me, ...(raw.profiles?.me || {}) },
+      me: rawMe,
       partner: { ...DEFAULT_SETTINGS.profiles.partner, ...(raw.profiles?.partner || {}) },
     },
     categories:
@@ -284,7 +288,7 @@ export function useAppStore() {
   }, [firebaseConfig, pushToast, setActivePerson]);
 
   const getPersonName = useCallback(
-    (person: PersonId) => settings.profiles[person]?.name || (person === 'me' ? 'Me' : 'Jasmine'),
+    (person: PersonId) => settings.profiles[person]?.name || (person === 'me' ? 'Thomas' : 'Jasmine'),
     [settings.profiles]
   );
 

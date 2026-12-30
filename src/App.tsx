@@ -147,7 +147,7 @@ export default function App() {
     [selectedTaskId, store.tasks]
   );
 
-  const myName = store.settings.profiles.me.name || 'Me';
+  const myName = store.settings.profiles.me.name || 'Thomas';
   const partnerName = store.settings.profiles.partner.name || 'Jasmine';
   const selectedCategory = selectedCategoryId ? categoryMap.get(selectedCategoryId) : null;
 
