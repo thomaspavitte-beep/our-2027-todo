@@ -4,14 +4,14 @@ import {
   CheckCircle2,
   Cloud,
   CloudOff,
-  Layers,
-  Lightbulb,
+  ListTodo,
   Moon,
   Settings,
   Sun,
 } from 'lucide-react';
 import type { HouseholdSettings, PersonId, ViewId } from '../types';
 import type { SyncStatus } from '../store/useAppStore';
+import { CATEGORY_COLOR_STYLES, PERSON_COLOR_STYLES } from '../data/categories';
 
 interface SidebarProps {
   settings: HouseholdSettings;
@@ -22,7 +22,6 @@ interface SidebarProps {
   unreadActivityCount: number;
   counts: {
     all: number;
-    brainDump: number;
     upcoming: number;
     done: number;
     byCategory: Record<string, number>;
@@ -51,13 +50,7 @@ export function Sidebar({
   onToggleTheme,
 }: SidebarProps) {
   const navItems: { id: ViewId; label: string; icon: React.ReactNode; count: number }[] = [
-    { id: 'all', label: 'All Active', icon: <Layers className="h-4 w-4" />, count: counts.all },
-    {
-      id: 'brain-dump',
-      label: 'Brain Dump',
-      icon: <Lightbulb className="h-4 w-4" />,
-      count: counts.brainDump,
-    },
+    { id: 'all', label: 'All Tasks', icon: <ListTodo className="h-4 w-4" />, count: counts.all },
     {
       id: 'upcoming',
       label: 'Deadlines',
@@ -66,7 +59,7 @@ export function Sidebar({
     },
     {
       id: 'done',
-      label: '2027 Done',
+      label: 'Done',
       icon: <CheckCircle2 className="h-4 w-4" />,
       count: counts.done,
     },
@@ -81,7 +74,7 @@ export function Sidebar({
       window.matchMedia('(prefers-color-scheme: dark)').matches);
 
   return (
-    <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-[#EAE4DA] bg-[#F5F1EA]/75 px-3.5 py-5 md:flex dark:border-[#2A2622] dark:bg-[#1A1816]">
+    <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-[#EAE4DA] bg-[#F5F1EA]/80 px-3.5 py-5 md:flex dark:border-[#2A2622] dark:bg-[#1A1816]">
       {/* Brand */}
       <div className="mb-5 flex items-center justify-between px-2">
         <div>
@@ -91,22 +84,22 @@ export function Sidebar({
           <button
             type="button"
             onClick={() => onOpenSettings('cloud')}
-            className="mt-1.5 inline-flex items-center gap-1.5 text-[11px] font-medium text-[#7D766C] transition hover:text-[#C8643B] dark:text-[#989187]"
+            className="mt-1.5 inline-flex items-center gap-1.5 text-[11px] font-medium text-[#7D766C] transition hover:text-[#D9532F] dark:text-[#989187]"
           >
             {syncStatus === 'synced' ? (
               <>
-                <Cloud className="h-3 w-3 text-[#4F7A5B]" />
-                <span className="text-[#3E6749] dark:text-[#8EC49B]">Live Firebase Sync</span>
+                <Cloud className="h-3 w-3 text-[#288B53]" />
+                <span className="text-[#1B683C] dark:text-[#7CE0A6]">Live Sync</span>
               </>
             ) : syncStatus === 'signed-out' ? (
               <>
-                <Cloud className="h-3 w-3 text-[#C48B28]" />
+                <Cloud className="h-3 w-3 text-[#DC8A0B]" />
                 <span>Sign in to sync</span>
               </>
             ) : (
               <>
                 <CloudOff className="h-3 w-3" />
-                <span>Local mode · Set up sync</span>
+                <span>Local · Set up sync</span>
               </>
             )}
           </button>
@@ -141,12 +134,12 @@ export function Sidebar({
               }`}
             >
               <span className="flex items-center gap-2.5">
-                <span className={active ? 'text-[#C8643B]' : 'text-[#8D867C]'}>{item.icon}</span>
+                <span className={active ? 'text-[#D9532F]' : 'text-[#8D867C]'}>{item.icon}</span>
                 {item.label}
               </span>
               <span
                 className={`text-xs ${
-                  active ? 'font-semibold text-[#C8643B]' : 'text-[#9A9389]'
+                  active ? 'font-semibold text-[#D9532F]' : 'text-[#9A9389]'
                 }`}
               >
                 {item.count}
@@ -156,7 +149,7 @@ export function Sidebar({
         })}
       </nav>
 
-      {/* Categories */}
+      {/* Color-coded Categories */}
       <div className="mt-6 flex-1 overflow-y-auto">
         <div className="mb-1.5 flex items-center justify-between px-3">
           <span className="text-[11px] font-semibold tracking-wider text-[#8E877D] uppercase">
@@ -166,9 +159,9 @@ export function Sidebar({
             <button
               type="button"
               onClick={() => onSelectCategory(null)}
-              className="text-[11px] font-medium text-[#C8643B] hover:underline"
+              className="text-[11px] font-medium text-[#D9532F] hover:underline"
             >
-              Clear
+              All
             </button>
           )}
         </div>
@@ -177,6 +170,7 @@ export function Sidebar({
           {settings.categories.map((cat) => {
             const count = counts.byCategory[cat.id] || 0;
             const active = selectedCategoryId === cat.id;
+            const cStyle = CATEGORY_COLOR_STYLES[cat.color];
             return (
               <button
                 key={cat.id}
@@ -187,15 +181,23 @@ export function Sidebar({
                 }}
                 className={`flex w-full items-center justify-between rounded-xl px-3 py-1.5 text-sm transition ${
                   active
-                    ? 'bg-white font-semibold text-[#1E1C1A] shadow-xs ring-1 ring-[#E6DFD4] dark:bg-[#262320] dark:text-[#F2EFE9] dark:ring-[#35312C]'
+                    ? `${cStyle.headerBg} font-semibold ${cStyle.headerText}`
                     : 'text-[#5C564E] hover:bg-[#ECE6DC]/60 dark:text-[#B3ACA2] dark:hover:bg-[#25221E]'
                 }`}
               >
-                <span className="flex min-w-0 items-center gap-2">
-                  <span>{cat.emoji}</span>
+                <span className="flex min-w-0 items-center gap-2.5">
+                  <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${cStyle.dot}`} />
                   <span className="truncate">{cat.name}</span>
                 </span>
-                {count > 0 && <span className="text-xs text-[#9A9389]">{count}</span>}
+                {count > 0 && (
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 text-[11px] font-semibold ${
+                      active ? cStyle.countPill : 'text-[#9A9389]'
+                    }`}
+                  >
+                    {count}
+                  </span>
+                )}
               </button>
             );
           })}
@@ -208,22 +210,28 @@ export function Sidebar({
           <p className="mb-1.5 px-1 text-[10px] font-semibold tracking-wider text-[#968F85] uppercase">
             Adding as
           </p>
-          <div className="grid grid-cols-2 rounded-xl bg-[#EAE3D8] p-1 dark:bg-[#25221E]">
+          <div className="grid grid-cols-2 gap-1 rounded-xl bg-[#EAE3D8] p-1 dark:bg-[#25221E]">
             {(['me', 'partner'] as PersonId[]).map((pid) => {
               const label = pid === 'me' ? myName : partnerName;
               const isCurrent = activePerson === pid;
+              const pStyle = PERSON_COLOR_STYLES[pid];
               return (
                 <button
                   key={pid}
                   type="button"
                   onClick={() => onSwitchPerson(pid)}
-                  className={`truncate rounded-lg px-2 py-1.5 text-xs font-semibold transition ${
+                  className={`flex items-center justify-center gap-1.5 truncate rounded-lg px-2 py-1.5 text-xs font-semibold transition ${
                     isCurrent
-                      ? 'bg-white text-[#1E1C1A] shadow-xs dark:bg-[#35312C] dark:text-[#F2EFE9]'
+                      ? pStyle.solid
                       : 'text-[#706960] hover:text-[#1E1C1A] dark:text-[#989187]'
                   }`}
                 >
-                  {label}
+                  <span
+                    className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                      isCurrent ? 'bg-white' : pStyle.dot
+                    }`}
+                  />
+                  <span className="truncate">{label}</span>
                 </button>
               );
             })}
@@ -239,7 +247,7 @@ export function Sidebar({
             <Bell className="h-3.5 w-3.5" />
             Activity
             {unreadActivityCount > 0 && (
-              <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-[#C8643B] px-1 text-[10px] font-bold text-white">
+              <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-[#D9532F] px-1 text-[10px] font-bold text-white">
                 {unreadActivityCount}
               </span>
             )}

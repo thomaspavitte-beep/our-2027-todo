@@ -1,4 +1,4 @@
-import type { Category, CategoryColor } from '../types';
+import type { Assignee, Category, CategoryColor } from '../types';
 
 export const DEFAULT_CATEGORIES: Category[] = [
   {
@@ -326,69 +326,186 @@ export const DEFAULT_CATEGORIES: Category[] = [
   },
 ];
 
-export const CATEGORY_COLOR_STYLES: Record<
-  CategoryColor,
-  {
-    badge: string;
-    dot: string;
-    ring: string;
-    softBg: string;
-  }
-> = {
+export interface CategoryColorTheme {
+  badge: string;
+  dot: string;
+  ring: string;
+  softBg: string;
+  cardBorder: string;
+  headerBg: string;
+  headerText: string;
+  countPill: string;
+  accentBar: string;
+  checkboxRing: string;
+  checkboxFill: string;
+}
+
+export const CATEGORY_COLOR_STYLES: Record<CategoryColor, CategoryColorTheme> = {
   terracotta: {
     badge:
-      'bg-[#C8643B]/12 text-[#9F4724] border-[#C8643B]/20 dark:bg-[#C8643B]/20 dark:text-[#F1A382] dark:border-[#C8643B]/30',
-    dot: 'bg-[#C8643B]',
-    ring: 'ring-[#C8643B]/30',
-    softBg: 'bg-[#C8643B]/8 dark:bg-[#C8643B]/15',
+      'bg-[#E05A34]/14 text-[#A9391A] border-[#E05A34]/30 dark:bg-[#E05A34]/22 dark:text-[#FF9E80] dark:border-[#E05A34]/35',
+    dot: 'bg-[#D9532F]',
+    ring: 'ring-[#D9532F]/35',
+    softBg: 'bg-[#D9532F]/10 dark:bg-[#D9532F]/18',
+    cardBorder: 'border-[#F2CFC4] dark:border-[#5C2D20]',
+    headerBg: 'bg-[#FDF0EB] dark:bg-[#2F1D18]',
+    headerText: 'text-[#A9391A] dark:text-[#FFA68A]',
+    countPill: 'bg-[#D9532F]/16 text-[#A9391A] dark:bg-[#D9532F]/30 dark:text-[#FFB39B]',
+    accentBar: 'bg-[#D9532F]',
+    checkboxRing: 'border-[#D9532F]/65 hover:border-[#D9532F] hover:bg-[#D9532F]/10',
+    checkboxFill: 'border-[#D9532F] bg-[#D9532F]',
   },
   sage: {
     badge:
-      'bg-[#4F7A5B]/12 text-[#355A40] border-[#4F7A5B]/20 dark:bg-[#4F7A5B]/22 dark:text-[#98C8A4] dark:border-[#4F7A5B]/30',
-    dot: 'bg-[#4F7A5B]',
-    ring: 'ring-[#4F7A5B]/30',
-    softBg: 'bg-[#4F7A5B]/8 dark:bg-[#4F7A5B]/15',
+      'bg-[#288B53]/14 text-[#1B683C] border-[#288B53]/30 dark:bg-[#288B53]/22 dark:text-[#7CE0A6] dark:border-[#288B53]/35',
+    dot: 'bg-[#288B53]',
+    ring: 'ring-[#288B53]/35',
+    softBg: 'bg-[#288B53]/10 dark:bg-[#288B53]/18',
+    cardBorder: 'border-[#C4E5D2] dark:border-[#1E4A32]',
+    headerBg: 'bg-[#EDF8F1] dark:bg-[#172B20]',
+    headerText: 'text-[#1B683C] dark:text-[#82E3AA]',
+    countPill: 'bg-[#288B53]/16 text-[#1B683C] dark:bg-[#288B53]/30 dark:text-[#98EBB9]',
+    accentBar: 'bg-[#288B53]',
+    checkboxRing: 'border-[#288B53]/65 hover:border-[#288B53] hover:bg-[#288B53]/10',
+    checkboxFill: 'border-[#288B53] bg-[#288B53]',
   },
   amber: {
     badge:
-      'bg-[#C48B28]/14 text-[#8C5E0F] border-[#C48B28]/24 dark:bg-[#C48B28]/22 dark:text-[#ECC26E] dark:border-[#C48B28]/30',
-    dot: 'bg-[#C48B28]',
-    ring: 'ring-[#C48B28]/30',
-    softBg: 'bg-[#C48B28]/8 dark:bg-[#C48B28]/15',
+      'bg-[#DC8A0B]/15 text-[#9A5D00] border-[#DC8A0B]/30 dark:bg-[#DC8A0B]/24 dark:text-[#FCD06B] dark:border-[#DC8A0B]/35',
+    dot: 'bg-[#DC8A0B]',
+    ring: 'ring-[#DC8A0B]/35',
+    softBg: 'bg-[#DC8A0B]/10 dark:bg-[#DC8A0B]/18',
+    cardBorder: 'border-[#F3DFB3] dark:border-[#593E12]',
+    headerBg: 'bg-[#FEF7E6] dark:bg-[#2E2311]',
+    headerText: 'text-[#9A5D00] dark:text-[#FDD377]',
+    countPill: 'bg-[#DC8A0B]/18 text-[#9A5D00] dark:bg-[#DC8A0B]/30 dark:text-[#FDE09B]',
+    accentBar: 'bg-[#DC8A0B]',
+    checkboxRing: 'border-[#DC8A0B]/65 hover:border-[#DC8A0B] hover:bg-[#DC8A0B]/10',
+    checkboxFill: 'border-[#DC8A0B] bg-[#DC8A0B]',
   },
   slate: {
     badge:
-      'bg-[#526D82]/12 text-[#395062] border-[#526D82]/22 dark:bg-[#526D82]/22 dark:text-[#A4C1D8] dark:border-[#526D82]/30',
-    dot: 'bg-[#526D82]',
-    ring: 'ring-[#526D82]/30',
-    softBg: 'bg-[#526D82]/8 dark:bg-[#526D82]/15',
+      'bg-[#3563A8]/14 text-[#234880] border-[#3563A8]/30 dark:bg-[#3563A8]/24 dark:text-[#93BCFA] dark:border-[#3563A8]/35',
+    dot: 'bg-[#3563A8]',
+    ring: 'ring-[#3563A8]/35',
+    softBg: 'bg-[#3563A8]/10 dark:bg-[#3563A8]/18',
+    cardBorder: 'border-[#C8DAEE] dark:border-[#213A5E]',
+    headerBg: 'bg-[#EEF4FC] dark:bg-[#172336]',
+    headerText: 'text-[#234880] dark:text-[#9CC2FC]',
+    countPill: 'bg-[#3563A8]/16 text-[#234880] dark:bg-[#3563A8]/30 dark:text-[#B3D1FD]',
+    accentBar: 'bg-[#3563A8]',
+    checkboxRing: 'border-[#3563A8]/65 hover:border-[#3563A8] hover:bg-[#3563A8]/10',
+    checkboxFill: 'border-[#3563A8] bg-[#3563A8]',
   },
   plum: {
     badge:
-      'bg-[#8A5A7D]/12 text-[#693D5E] border-[#8A5A7D]/22 dark:bg-[#8A5A7D]/24 dark:text-[#D9A7CB] dark:border-[#8A5A7D]/32',
-    dot: 'bg-[#8A5A7D]',
-    ring: 'ring-[#8A5A7D]/30',
-    softBg: 'bg-[#8A5A7D]/8 dark:bg-[#8A5A7D]/15',
+      'bg-[#8B46B5]/14 text-[#692C8F] border-[#8B46B5]/30 dark:bg-[#8B46B5]/24 dark:text-[#D9A7FA] dark:border-[#8B46B5]/35',
+    dot: 'bg-[#8B46B5]',
+    ring: 'ring-[#8B46B5]/35',
+    softBg: 'bg-[#8B46B5]/10 dark:bg-[#8B46B5]/18',
+    cardBorder: 'border-[#E1CCF0] dark:border-[#492561]',
+    headerBg: 'bg-[#F7F0FC] dark:bg-[#271833]',
+    headerText: 'text-[#692C8F] dark:text-[#DDB0FC]',
+    countPill: 'bg-[#8B46B5]/16 text-[#692C8F] dark:bg-[#8B46B5]/30 dark:text-[#E6C5FD]',
+    accentBar: 'bg-[#8B46B5]',
+    checkboxRing: 'border-[#8B46B5]/65 hover:border-[#8B46B5] hover:bg-[#8B46B5]/10',
+    checkboxFill: 'border-[#8B46B5] bg-[#8B46B5]',
   },
   teal: {
     badge:
-      'bg-[#3D7E80]/12 text-[#265C5E] border-[#3D7E80]/22 dark:bg-[#3D7E80]/24 dark:text-[#8ECFD1] dark:border-[#3D7E80]/30',
-    dot: 'bg-[#3D7E80]',
-    ring: 'ring-[#3D7E80]/30',
-    softBg: 'bg-[#3D7E80]/8 dark:bg-[#3D7E80]/15',
+      'bg-[#0E8A8A]/14 text-[#0A6464] border-[#0E8A8A]/30 dark:bg-[#0E8A8A]/24 dark:text-[#7CE0E0] dark:border-[#0E8A8A]/35',
+    dot: 'bg-[#0E8A8A]',
+    ring: 'ring-[#0E8A8A]/35',
+    softBg: 'bg-[#0E8A8A]/10 dark:bg-[#0E8A8A]/18',
+    cardBorder: 'border-[#BEE6E6] dark:border-[#184B4B]',
+    headerBg: 'bg-[#EAF8F8] dark:bg-[#132B2B]',
+    headerText: 'text-[#0A6464] dark:text-[#82E4E4]',
+    countPill: 'bg-[#0E8A8A]/16 text-[#0A6464] dark:bg-[#0E8A8A]/30 dark:text-[#9BECEC]',
+    accentBar: 'bg-[#0E8A8A]',
+    checkboxRing: 'border-[#0E8A8A]/65 hover:border-[#0E8A8A] hover:bg-[#0E8A8A]/10',
+    checkboxFill: 'border-[#0E8A8A] bg-[#0E8A8A]',
   },
   rose: {
     badge:
-      'bg-[#B85C6E]/12 text-[#8C3B4B] border-[#B85C6E]/22 dark:bg-[#B85C6E]/24 dark:text-[#E8A3B0] dark:border-[#B85C6E]/32',
-    dot: 'bg-[#B85C6E]',
-    ring: 'ring-[#B85C6E]/30',
-    softBg: 'bg-[#B85C6E]/8 dark:bg-[#B85C6E]/15',
+      'bg-[#DC4469]/14 text-[#A62445] border-[#DC4469]/30 dark:bg-[#DC4469]/24 dark:text-[#FF9EB5] dark:border-[#DC4469]/35',
+    dot: 'bg-[#DC4469]',
+    ring: 'ring-[#DC4469]/35',
+    softBg: 'bg-[#DC4469]/10 dark:bg-[#DC4469]/18',
+    cardBorder: 'border-[#F4C8D4] dark:border-[#5C1F31]',
+    headerBg: 'bg-[#FDF0F4] dark:bg-[#2F161E]',
+    headerText: 'text-[#A62445] dark:text-[#FFA5BB]',
+    countPill: 'bg-[#DC4469]/16 text-[#A62445] dark:bg-[#DC4469]/30 dark:text-[#FFB8C9]',
+    accentBar: 'bg-[#DC4469]',
+    checkboxRing: 'border-[#DC4469]/65 hover:border-[#DC4469] hover:bg-[#DC4469]/10',
+    checkboxFill: 'border-[#DC4469] bg-[#DC4469]',
   },
   stone: {
     badge:
-      'bg-[#7D756B]/12 text-[#544E46] border-[#7D756B]/22 dark:bg-[#7D756B]/24 dark:text-[#C5BEB5] dark:border-[#7D756B]/30',
-    dot: 'bg-[#7D756B]',
-    ring: 'ring-[#7D756B]/30',
-    softBg: 'bg-[#7D756B]/8 dark:bg-[#7D756B]/15',
+      'bg-[#6E675E]/14 text-[#4A453F] border-[#6E675E]/28 dark:bg-[#6E675E]/24 dark:text-[#CFC8BF] dark:border-[#6E675E]/35',
+    dot: 'bg-[#6E675E]',
+    ring: 'ring-[#6E675E]/35',
+    softBg: 'bg-[#6E675E]/10 dark:bg-[#6E675E]/18',
+    cardBorder: 'border-[#E2DCD2] dark:border-[#3A3631]',
+    headerBg: 'bg-[#F4F1EB] dark:bg-[#24211E]',
+    headerText: 'text-[#4A453F] dark:text-[#D5CFC6]',
+    countPill: 'bg-[#6E675E]/16 text-[#4A453F] dark:bg-[#6E675E]/30 dark:text-[#DED8D0]',
+    accentBar: 'bg-[#6E675E]',
+    checkboxRing: 'border-[#8D857B]/70 hover:border-[#6E675E] hover:bg-[#6E675E]/10',
+    checkboxFill: 'border-[#6E675E] bg-[#6E675E]',
+  },
+};
+
+/**
+ * Distinct, unmistakable color coding for people:
+ * - Me: Crisp Cobalt Blue
+ * - Jasmine (Partner): Warm Berry Magenta
+ * - Both (Shared): Warm Marigold Gold (plus dual-dot accent!)
+ * - Unassigned: Soft Neutral Stone
+ */
+export const PERSON_COLOR_STYLES: Record<
+  Assignee,
+  {
+    pill: string;
+    activeFilter: string;
+    idleFilter: string;
+    dot: string;
+    solid: string;
+  }
+> = {
+  me: {
+    pill: 'bg-[#2563EB]/12 text-[#1D4ED8] ring-1 ring-inset ring-[#2563EB]/25 dark:bg-[#3B82F6]/20 dark:text-[#93C5FD] dark:ring-[#3B82F6]/35',
+    activeFilter:
+      'bg-[#2563EB] text-white shadow-xs dark:bg-[#3B82F6] dark:text-white',
+    idleFilter:
+      'bg-[#EFF6FF] text-[#1D4ED8] ring-1 ring-inset ring-[#BFDBFE] hover:bg-[#DBEAFE] dark:bg-[#172554]/50 dark:text-[#93C5FD] dark:ring-[#1E3A8A]',
+    dot: 'bg-[#2563EB] dark:bg-[#60A5FA]',
+    solid: 'bg-[#2563EB] text-white',
+  },
+  partner: {
+    pill: 'bg-[#C8286B]/12 text-[#A51B55] ring-1 ring-inset ring-[#C8286B]/25 dark:bg-[#EC4899]/20 dark:text-[#F9A8D4] dark:ring-[#EC4899]/35',
+    activeFilter:
+      'bg-[#C8286B] text-white shadow-xs dark:bg-[#DB2777] dark:text-white',
+    idleFilter:
+      'bg-[#FDF2F8] text-[#A51B55] ring-1 ring-inset ring-[#FBCFE8] hover:bg-[#FCE7F3] dark:bg-[#500724]/50 dark:text-[#F9A8D4] dark:ring-[#831843]',
+    dot: 'bg-[#C8286B] dark:bg-[#F472B6]',
+    solid: 'bg-[#C8286B] text-white',
+  },
+  both: {
+    pill: 'bg-[#D97706]/14 text-[#A15104] ring-1 ring-inset ring-[#D97706]/30 dark:bg-[#F59E0B]/20 dark:text-[#FCD34D] dark:ring-[#F59E0B]/35',
+    activeFilter:
+      'bg-[#D97706] text-white shadow-xs dark:bg-[#D97706] dark:text-white',
+    idleFilter:
+      'bg-[#FFFBEB] text-[#A15104] ring-1 ring-inset ring-[#FDE68A] hover:bg-[#FEF3C7] dark:bg-[#451A03]/55 dark:text-[#FCD34D] dark:ring-[#78350F]',
+    dot: 'bg-[#D97706] dark:bg-[#FBBF24]',
+    solid: 'bg-[#D97706] text-white',
+  },
+  unassigned: {
+    pill: 'bg-[#7D756B]/10 text-[#665F57] ring-1 ring-inset ring-[#7D756B]/20 dark:bg-[#7D756B]/20 dark:text-[#C5BEB4] dark:ring-[#7D756B]/30',
+    activeFilter:
+      'bg-[#57514A] text-white shadow-xs dark:bg-[#7D756B] dark:text-white',
+    idleFilter:
+      'bg-[#F5F2EC] text-[#665F57] ring-1 ring-inset ring-[#E5DFD5] hover:bg-[#ECE6DC] dark:bg-[#272420] dark:text-[#B5AEA4] dark:ring-[#3A3631]',
+    dot: 'bg-[#9A9389]',
+    solid: 'bg-[#7D756B] text-white',
   },
 };

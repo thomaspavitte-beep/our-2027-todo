@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Calendar, Plus, Sparkles, Star, Users, X } from 'lucide-react';
+import { Calendar, Plus, Sparkles, X } from 'lucide-react';
 import type { Assignee, Bucket, HouseholdSettings } from '../types';
-import { CATEGORY_COLOR_STYLES } from '../data/categories';
+import { CATEGORY_COLOR_STYLES, PERSON_COLOR_STYLES } from '../data/categories';
 import { parseQuickAddInput, suggestCategory } from '../lib/categorizer';
 import { addDaysIso, getDueStatus, nextWeekendIso, todayIso } from '../lib/dates';
 
@@ -21,13 +21,6 @@ interface QuickAddProps {
   }) => void;
 }
 
-const BUCKET_OPTIONS: { id: Bucket; label: string }[] = [
-  { id: 'brain-dump', label: 'Brain Dump' },
-  { id: 'this-week', label: 'This Week' },
-  { id: 'upcoming', label: 'Upcoming' },
-  { id: 'someday', label: 'Someday' },
-];
-
 export function QuickAdd({
   settings,
   defaultBucket,
@@ -39,17 +32,11 @@ export function QuickAdd({
   const [manualCategoryId, setManualCategoryId] = useState<string | null>(defaultCategoryId);
   const [assignee, setAssignee] = useState<Assignee>(defaultAssignee);
   const [dueDate, setDueDate] = useState<string | null>(null);
-  const [bucket, setBucket] = useState<Bucket>(defaultBucket);
-  const [starred, setStarred] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [showDateMenu, setShowDateMenu] = useState(false);
   const [showCatMenu, setShowCatMenu] = useState(false);
 
   const inputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    setBucket(defaultBucket);
-  }, [defaultBucket]);
 
   useEffect(() => {
     setManualCategoryId(defaultCategoryId);
@@ -59,7 +46,6 @@ export function QuickAdd({
     setAssignee(defaultAssignee);
   }, [defaultAssignee]);
 
-  // Global keyboard shortcut: press "n" or "/" when not in an input to jump to quick-add
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -95,8 +81,8 @@ export function QuickAdd({
 
   const effectiveAssignee = parsed.detectedAssignee ?? assignee;
   const effectiveDueDate = parsed.detectedDueDate ?? dueDate;
-  const effectiveBucket = parsed.detectedBucket ?? (effectiveDueDate ? (bucket === 'brain-dump' ? 'this-week' : bucket) : bucket);
-  const effectiveStarred = parsed.detectedStarred || starred;
+  const effectiveBucket: Bucket =
+    parsed.detectedBucket ?? (effectiveDueDate ? 'this-week' : defaultBucket);
 
   const dueInfo = getDueStatus(effectiveDueDate);
 
@@ -111,13 +97,12 @@ export function QuickAdd({
       assignee: effectiveAssignee,
       dueDate: effectiveDueDate,
       bucket: effectiveBucket,
-      starred: effectiveStarred,
+      starred: parsed.detectedStarred,
     });
 
     setRawText('');
     setManualCategoryId(defaultCategoryId);
     setDueDate(null);
-    setStarred(false);
     setShowDateMenu(false);
     setShowCatMenu(false);
     inputRef.current?.focus();
@@ -126,31 +111,22 @@ export function QuickAdd({
   const myName = settings.profiles.me.name || 'Me';
   const partnerName = settings.profiles.partner.name || 'Jasmine';
 
-  const cycleAssignee = () => {
-    const order: Assignee[] = ['both', 'me', 'partner', 'unassigned'];
-    const idx = order.indexOf(effectiveAssignee);
-    setAssignee(order[(idx + 1) % order.length]);
-  };
-
-  const assigneeLabel =
-    effectiveAssignee === 'both'
-      ? 'Both of us'
-      : effectiveAssignee === 'me'
-        ? myName
-        : effectiveAssignee === 'partner'
-          ? partnerName
-          : 'Up for grabs';
-
   const catStyle = CATEGORY_COLOR_STYLES[effectiveCategory?.color ?? 'stone'];
+
+  const assigneeOptions: { id: Assignee; label: string }[] = [
+    { id: 'both', label: 'Shared' },
+    { id: 'me', label: myName },
+    { id: 'partner', label: partnerName },
+  ];
 
   return (
     <form
       onSubmit={handleSubmit}
-      className="paper-card relative rounded-2xl transition-all focus-within:border-[#C8643B]/45 focus-within:ring-4 focus-within:ring-[#C8643B]/10"
+      className="paper-card relative rounded-2xl transition-all focus-within:border-[#D9532F]/45 focus-within:ring-4 focus-within:ring-[#D9532F]/10"
     >
-      <div className="flex items-center gap-3 px-4 py-3.5 sm:px-5">
-        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#C8643B]/12 text-[#C8643B] dark:bg-[#C8643B]/22 dark:text-[#EE9A77]">
-          <Plus className="h-4 w-4 stroke-[2.4]" />
+      <div className="flex items-center gap-3 px-4 py-3">
+        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#D9532F] text-white shadow-xs">
+          <Plus className="h-4 w-4 stroke-[2.6]" />
         </div>
 
         <input
@@ -162,52 +138,86 @@ export function QuickAdd({
             setRawText(e.target.value);
             if (!expanded) setExpanded(true);
           }}
-          placeholder={`Drop an idea or task… e.g. "Fix garden gate @both weekend"`}
+          placeholder="Add a task or idea…"
           className="w-full bg-transparent text-[15px] font-medium text-[#1E1C1A] placeholder:font-normal placeholder:text-[#989186] focus:outline-none dark:text-[#F2EFE9] dark:placeholder:text-[#787269]"
         />
 
         {rawText.trim() && (
           <button
             type="submit"
-            className="shrink-0 rounded-xl bg-[#C8643B] px-3.5 py-1.5 text-sm font-semibold text-white shadow-xs transition hover:bg-[#B4552E] active:scale-[0.98]"
+            className="shrink-0 rounded-xl bg-[#1E1C1A] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#3A3530] active:scale-[0.98] dark:bg-[#F2EFE9] dark:text-[#161513]"
           >
             Add
           </button>
         )}
       </div>
 
-      {/* Live options bar */}
+      {/* Bare-bones options bar: only Category, Who, Deadline */}
       {(expanded || rawText.trim().length > 0) && (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#F0EAE0] px-4 py-2.5 sm:px-5 dark:border-[#2C2824]">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {/* Category auto-sort chip */}
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => {
-                  setShowCatMenu((v) => !v);
-                  setShowDateMenu(false);
-                }}
-                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition hover:opacity-90 ${catStyle.badge}`}
-                title="Click to change category (auto-learns your preference)"
-              >
-                {isAutoSorted && rawText.trim().length > 2 && autoSuggestion.source !== 'fallback' && (
-                  <Sparkles className="h-3 w-3 opacity-80" />
-                )}
-                <span>{effectiveCategory?.emoji}</span>
-                <span>{effectiveCategory?.name}</span>
-                {isAutoSorted && rawText.trim().length > 2 && autoSuggestion.source !== 'fallback' && (
-                  <span className="text-[10px] opacity-70">auto</span>
-                )}
-              </button>
+        <div className="flex flex-wrap items-center gap-2 border-t border-[#F0EAE0] px-4 py-2.5 dark:border-[#2C2824]">
+          {/* Colored Person Pills */}
+          <div className="flex items-center gap-1">
+            {assigneeOptions.map((opt) => {
+              const active = effectiveAssignee === opt.id;
+              const style = PERSON_COLOR_STYLES[opt.id];
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setAssignee(opt.id)}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold transition ${
+                    active ? style.activeFilter : style.idleFilter
+                  }`}
+                >
+                  {opt.id === 'both' ? (
+                    <span className="flex -space-x-0.5">
+                      <span
+                        className={`h-2 w-2 rounded-full ring-1 ${
+                          active ? 'bg-white ring-[#D97706]' : 'bg-[#2563EB] ring-[#FFFBEB] dark:ring-[#451A03]'
+                        }`}
+                      />
+                      <span
+                        className={`h-2 w-2 rounded-full ring-1 ${
+                          active ? 'bg-white/80 ring-[#D97706]' : 'bg-[#C8286B] ring-[#FFFBEB] dark:ring-[#451A03]'
+                        }`}
+                      />
+                    </span>
+                  ) : (
+                    <span
+                      className={`h-2 w-2 rounded-full ${active ? 'bg-white' : style.dot}`}
+                    />
+                  )}
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
 
-              {showCatMenu && (
-                <div className="paper-card animate-fade-up absolute left-0 top-full z-30 mt-1.5 w-56 rounded-xl p-1.5 shadow-xl">
-                  <p className="px-2.5 py-1 text-[11px] font-medium text-[#8B847A]">
-                    Pick category (learns for next time)
-                  </p>
-                  <div className="max-h-60 overflow-y-auto">
-                    {settings.categories.map((cat) => (
+          <span className="hidden h-4 w-px bg-[#E8E1D6] sm:inline-block dark:bg-[#322E29]" />
+
+          {/* Auto-sorted Category pill */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => {
+                setShowCatMenu((v) => !v);
+                setShowDateMenu(false);
+              }}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold transition hover:opacity-90 ${catStyle.badge}`}
+            >
+              {isAutoSorted && rawText.trim().length > 2 && autoSuggestion.source !== 'fallback' && (
+                <Sparkles className="h-3 w-3" />
+              )}
+              <span>{effectiveCategory?.emoji}</span>
+              <span>{effectiveCategory?.name}</span>
+            </button>
+
+            {showCatMenu && (
+              <div className="paper-card animate-fade-up absolute left-0 top-full z-30 mt-1.5 w-52 rounded-xl p-1.5 shadow-xl">
+                <div className="max-h-56 overflow-y-auto">
+                  {settings.categories.map((cat) => {
+                    const cStyle = CATEGORY_COLOR_STYLES[cat.color];
+                    return (
                       <button
                         key={cat.id}
                         type="button"
@@ -215,147 +225,102 @@ export function QuickAdd({
                           setManualCategoryId(cat.id);
                           setShowCatMenu(false);
                         }}
-                        className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium transition hover:bg-[#F5F1EA] dark:hover:bg-[#2C2925] ${
+                        className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-semibold transition hover:bg-[#F5F1EA] dark:hover:bg-[#2C2925] ${
                           cat.id === effectiveCategoryId
                             ? 'bg-[#F5F1EA] text-[#1E1C1A] dark:bg-[#2C2925] dark:text-[#F2EFE9]'
                             : 'text-[#5C564E] dark:text-[#BDB6AC]'
                         }`}
                       >
+                        <span className={`h-2 w-2 rounded-full ${cStyle.dot}`} />
                         <span>{cat.emoji}</span>
                         <span className="flex-1 truncate">{cat.name}</span>
                       </button>
-                    ))}
-                  </div>
-                  {manualCategoryId && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setManualCategoryId(null);
-                        setShowCatMenu(false);
-                      }}
-                      className="mt-1 flex w-full items-center justify-center gap-1 rounded-lg border-t border-[#EFEAE0] pt-1.5 text-[11px] text-[#8B847A] hover:text-[#C8643B] dark:border-[#302C27]"
-                    >
-                      <Sparkles className="h-3 w-3" /> Back to auto-sort
-                    </button>
-                  )}
+                    );
+                  })}
                 </div>
-              )}
-            </div>
-
-            {/* Assignee chip */}
-            <button
-              type="button"
-              onClick={cycleAssignee}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#E6DFD4] bg-[#FAF8F4] px-2.5 py-1 text-xs font-medium text-[#524C44] transition hover:border-[#D5CBBC] hover:bg-[#F3EFE7] dark:border-[#35312C] dark:bg-[#282521] dark:text-[#D1CBC1] dark:hover:bg-[#312D28]"
-              title="Click to switch assignee"
-            >
-              <Users className="h-3 w-3 text-[#8E877D]" />
-              <span>{assigneeLabel}</span>
-            </button>
-
-            {/* Due date chip */}
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => {
-                  setShowDateMenu((v) => !v);
-                  setShowCatMenu(false);
-                }}
-                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition ${
-                  effectiveDueDate
-                    ? 'border-[#C8643B]/30 bg-[#C8643B]/10 text-[#9F4724] dark:text-[#F1A382]'
-                    : 'border-[#E6DFD4] bg-[#FAF8F4] text-[#524C44] hover:border-[#D5CBBC] dark:border-[#35312C] dark:bg-[#282521] dark:text-[#D1CBC1]'
-                }`}
-              >
-                <Calendar className="h-3 w-3" />
-                <span>{effectiveDueDate ? dueInfo.label : 'Deadline'}</span>
-                {effectiveDueDate && (
-                  <span
-                    role="button"
-                    tabIndex={0}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setDueDate(null);
+                {manualCategoryId && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setManualCategoryId(null);
+                      setShowCatMenu(false);
                     }}
-                    className="ml-0.5 rounded-full p-0.5 hover:bg-black/10"
+                    className="mt-1 flex w-full items-center justify-center gap-1 border-t border-[#EFEAE0] pt-1.5 text-[11px] font-medium text-[#8B847A] hover:text-[#D9532F] dark:border-[#302C27]"
                   >
-                    <X className="h-2.5 w-2.5" />
-                  </span>
+                    <Sparkles className="h-3 w-3" /> Auto-sort
+                  </button>
                 )}
-              </button>
-
-              {showDateMenu && (
-                <div className="paper-card animate-fade-up absolute left-0 top-full z-30 mt-1.5 w-52 rounded-xl p-2 shadow-xl">
-                  <div className="grid grid-cols-2 gap-1">
-                    {[
-                      { label: 'Today', date: todayIso() },
-                      { label: 'Tomorrow', date: addDaysIso(1) },
-                      { label: 'Weekend', date: nextWeekendIso() },
-                      { label: 'Next Week', date: addDaysIso(7) },
-                    ].map((opt) => (
-                      <button
-                        key={opt.label}
-                        type="button"
-                        onClick={() => {
-                          setDueDate(opt.date);
-                          setShowDateMenu(false);
-                        }}
-                        className="rounded-lg bg-[#FAF8F4] px-2.5 py-1.5 text-left text-xs font-medium text-[#3D3832] transition hover:bg-[#EFEAE0] dark:bg-[#2A2723] dark:text-[#DFD9D0] dark:hover:bg-[#35312C]"
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="mt-2 border-t border-[#EFEAE0] pt-2 dark:border-[#302C27]">
-                    <input
-                      type="date"
-                      value={effectiveDueDate || ''}
-                      onChange={(e) => {
-                        setDueDate(e.target.value || null);
-                        setShowDateMenu(false);
-                      }}
-                      className="w-full rounded-lg border border-[#E5DDD1] bg-transparent px-2 py-1 text-xs text-[#1E1C1A] focus:border-[#C8643B] focus:outline-none dark:border-[#3B3630] dark:text-[#F2EFE9]"
-                    />
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Bucket selector */}
-            <select
-              value={effectiveBucket}
-              onChange={(e) => setBucket(e.target.value as Bucket)}
-              aria-label="Timeframe bucket"
-              className="rounded-full border border-[#E6DFD4] bg-[#FAF8F4] px-2.5 py-1 text-xs font-medium text-[#524C44] transition hover:border-[#D5CBBC] focus:border-[#C8643B] focus:outline-none dark:border-[#35312C] dark:bg-[#282521] dark:text-[#D1CBC1]"
-            >
-              {BUCKET_OPTIONS.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.label}
-                </option>
-              ))}
-            </select>
-
-            {/* Star / focus toggle */}
-            <button
-              type="button"
-              onClick={() => setStarred((s) => !s)}
-              aria-label="Mark as focus item"
-              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition ${
-                effectiveStarred
-                  ? 'border-[#D49B35]/35 bg-[#D49B35]/15 text-[#9C6C15] dark:text-[#F2C97D]'
-                  : 'border-[#E6DFD4] bg-[#FAF8F4] text-[#7D766C] hover:text-[#3D3832] dark:border-[#35312C] dark:bg-[#282521] dark:text-[#9A9389]'
-              }`}
-            >
-              <Star className={`h-3 w-3 ${effectiveStarred ? 'fill-current' : ''}`} />
-              <span className="hidden sm:inline">Focus</span>
-            </button>
+              </div>
+            )}
           </div>
 
-          <span className="hidden text-[11px] text-[#9A9389] lg:inline">
-            Shortcuts: <code className="rounded bg-black/5 px-1 py-0.5 dark:bg-white/10">@{partnerName.toLowerCase()}</code>{' '}
-            <code className="rounded bg-black/5 px-1 py-0.5 dark:bg-white/10">@both</code>{' '}
-            <code className="rounded bg-black/5 px-1 py-0.5 dark:bg-white/10">tomorrow</code>
-          </span>
+          {/* Deadline pill */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => {
+                setShowDateMenu((v) => !v);
+                setShowCatMenu(false);
+              }}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition ${
+                effectiveDueDate
+                  ? 'border-[#D9532F]/35 bg-[#D9532F]/12 text-[#A9391A] dark:text-[#FFA68A]'
+                  : 'border-[#E6DFD4] bg-[#FAF8F4] text-[#6B645C] hover:border-[#D3C9B9] dark:border-[#35312C] dark:bg-[#282521] dark:text-[#C5BEB4]'
+              }`}
+            >
+              <Calendar className="h-3 w-3" />
+              <span>{effectiveDueDate ? dueInfo.label : 'Date'}</span>
+              {effectiveDueDate && (
+                <span
+                  role="button"
+                  tabIndex={0}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setDueDate(null);
+                  }}
+                  className="rounded-full p-0.5 hover:bg-black/10"
+                >
+                  <X className="h-2.5 w-2.5" />
+                </span>
+              )}
+            </button>
+
+            {showDateMenu && (
+              <div className="paper-card animate-fade-up absolute right-0 top-full z-30 mt-1.5 w-52 rounded-xl p-2 shadow-xl sm:left-0 sm:right-auto">
+                <div className="grid grid-cols-2 gap-1">
+                  {[
+                    { label: 'Today', date: todayIso() },
+                    { label: 'Tomorrow', date: addDaysIso(1) },
+                    { label: 'Weekend', date: nextWeekendIso() },
+                    { label: 'Next Week', date: addDaysIso(7) },
+                  ].map((opt) => (
+                    <button
+                      key={opt.label}
+                      type="button"
+                      onClick={() => {
+                        setDueDate(opt.date);
+                        setShowDateMenu(false);
+                      }}
+                      className="rounded-lg bg-[#FAF8F4] px-2.5 py-1.5 text-left text-xs font-medium text-[#3D3832] transition hover:bg-[#EFEAE0] dark:bg-[#2A2723] dark:text-[#DFD9D0] dark:hover:bg-[#35312C]"
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+                <div className="mt-2 border-t border-[#EFEAE0] pt-2 dark:border-[#302C27]">
+                  <input
+                    type="date"
+                    value={effectiveDueDate || ''}
+                    onChange={(e) => {
+                      setDueDate(e.target.value || null);
+                      setShowDateMenu(false);
+                    }}
+                    className="w-full rounded-lg border border-[#E5DDD1] bg-transparent px-2 py-1 text-xs text-[#1E1C1A] focus:border-[#D9532F] focus:outline-none dark:border-[#3B3630] dark:text-[#F2EFE9]"
+                  />
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       )}
     </form>

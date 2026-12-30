@@ -1,17 +1,8 @@
 import { useMemo, useState } from 'react';
-import {
-  ChevronDown,
-  ChevronRight,
-  Cloud,
-  CloudOff,
-  Moon,
-  Search,
-  Sparkles,
-  Sun,
-  X,
-} from 'lucide-react';
-import type { Assignee, Bucket, GroupBy, Task, ViewId } from './types';
+import { ChevronDown, ChevronRight, Moon, Search, Sparkles, Sun, X } from 'lucide-react';
+import type { Assignee, Category, Task, ViewId } from './types';
 import { useAppStore } from './store/useAppStore';
+import { CATEGORY_COLOR_STYLES, PERSON_COLOR_STYLES } from './data/categories';
 import { Sidebar } from './components/Sidebar';
 import { MobileNav } from './components/MobileNav';
 import { QuickAdd } from './components/QuickAdd';
@@ -22,14 +13,15 @@ import { SettingsModal, type SettingsTab } from './components/SettingsModal';
 import { ToastContainer } from './components/ToastContainer';
 import { getDueStatus } from './lib/dates';
 
-type PersonFilter = 'all' | Assignee;
+type PersonFilter = 'all' | 'me' | 'partner' | 'both';
 
-const BUCKET_LABELS: Record<Bucket, { title: string; emoji: string }> = {
-  'this-week': { title: 'This Week', emoji: '🎯' },
-  upcoming: { title: 'Upcoming', emoji: '🗓️' },
-  'brain-dump': { title: 'Brain Dump', emoji: '💡' },
-  someday: { title: 'Someday in 2027', emoji: '✨' },
-};
+interface TaskGroup {
+  key: string;
+  title: string;
+  emoji: string;
+  category?: Category;
+  tasks: Task[];
+}
 
 export default function App() {
   const store = useAppStore();
@@ -37,7 +29,7 @@ export default function App() {
   const [activeView, setActiveView] = useState<ViewId>('all');
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
   const [personFilter, setPersonFilter] = useState<PersonFilter>('all');
-  const [groupBy, setGroupBy] = useState<GroupBy>('category');
+  const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
@@ -45,10 +37,10 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<SettingsTab>('general');
 
-  const categoryMap = useMemo(() => {
-    const map = new Map(store.settings.categories.map((c) => [c.id, c]));
-    return map;
-  }, [store.settings.categories]);
+  const categoryMap = useMemo(
+    () => new Map(store.settings.categories.map((c) => [c.id, c])),
+    [store.settings.categories]
+  );
 
   const counts = useMemo(() => {
     const activeTasks = store.tasks.filter((t) => !t.completed);
@@ -58,7 +50,6 @@ export default function App() {
     }
     return {
       all: activeTasks.length,
-      brainDump: activeTasks.filter((t) => t.bucket === 'brain-dump' && !t.dueDate).length,
       upcoming: activeTasks.filter((t) => Boolean(t.dueDate)).length,
       done: store.tasks.filter((t) => t.completed).length,
       byCategory,
@@ -74,12 +65,7 @@ export default function App() {
           if (!t.completed) return false;
         } else {
           if (t.completed) return false;
-          if (activeView === 'brain-dump' && (t.bucket !== 'brain-dump' || Boolean(t.dueDate))) {
-            return false;
-          }
-          if (activeView === 'upcoming' && !t.dueDate) {
-            return false;
-          }
+          if (activeView === 'upcoming' && !t.dueDate) return false;
         }
 
         if (selectedCategoryId && t.categoryId !== selectedCategoryId) return false;
@@ -89,12 +75,11 @@ export default function App() {
           if (personFilter === 'partner' && t.assignee !== 'partner' && t.assignee !== 'both')
             return false;
           if (personFilter === 'both' && t.assignee !== 'both') return false;
-          if (personFilter === 'unassigned' && t.assignee !== 'unassigned') return false;
         }
 
         if (q) {
           const catName = categoryMap.get(t.categoryId)?.name.toLowerCase() || '';
-          const haystack = `${t.title} ${t.notes} ${catName} ${t.subtasks.map((s) => s.text).join(' ')}`.toLowerCase();
+          const haystack = `${t.title} ${t.notes} ${catName}`.toLowerCase();
           if (!haystack.includes(q)) return false;
         }
 
@@ -107,7 +92,6 @@ export default function App() {
         if (activeView === 'upcoming') {
           return (a.dueDate || '9999-99-99').localeCompare(b.dueDate || '9999-99-99');
         }
-        if (a.starred !== b.starred) return a.starred ? -1 : 1;
         if (a.dueDate && b.dueDate && a.dueDate !== b.dueDate) {
           return a.dueDate.localeCompare(b.dueDate);
         }
@@ -117,67 +101,46 @@ export default function App() {
       });
   }, [activeView, categoryMap, personFilter, searchQuery, selectedCategoryId, store.tasks]);
 
-  const effectiveGroupBy: GroupBy =
-    activeView === 'upcoming'
-      ? 'due'
-      : activeView === 'done' || selectedCategoryId
-        ? 'none'
-        : groupBy;
-
-  const groupedTasks = useMemo(() => {
-    if (effectiveGroupBy === 'none') {
-      return [{ key: 'flat', title: '', emoji: '', tasks: filteredTasks }];
+  const groupedTasks: TaskGroup[] = useMemo(() => {
+    if (activeView === 'done') {
+      return [{ key: 'done', title: '', emoji: '', tasks: filteredTasks }];
     }
 
-    if (effectiveGroupBy === 'category') {
-      const groups: { key: string; title: string; emoji: string; tasks: Task[] }[] = [];
-      for (const cat of store.settings.categories) {
-        const list = filteredTasks.filter((t) => t.categoryId === cat.id);
-        if (list.length > 0) {
-          groups.push({ key: cat.id, title: cat.name, emoji: cat.emoji, tasks: list });
-        }
+    if (activeView === 'upcoming') {
+      const buckets: Record<string, { title: string; emoji: string; tasks: Task[] }> = {
+        overdue: { title: 'Overdue', emoji: '⏰', tasks: [] },
+        today: { title: 'Today', emoji: '☀️', tasks: [] },
+        soon: { title: 'This Week', emoji: '📅', tasks: [] },
+        later: { title: 'Later', emoji: '🗓️', tasks: [] },
+      };
+
+      for (const t of filteredTasks) {
+        const u = getDueStatus(t.dueDate).urgency;
+        if (u === 'overdue') buckets.overdue.tasks.push(t);
+        else if (u === 'today') buckets.today.tasks.push(t);
+        else if (u === 'tomorrow' || u === 'soon') buckets.soon.tasks.push(t);
+        else buckets.later.tasks.push(t);
       }
-      const uncategorized = filteredTasks.filter((t) => !categoryMap.has(t.categoryId));
-      if (uncategorized.length > 0) {
-        groups.push({ key: 'other', title: 'Other', emoji: '📝', tasks: uncategorized });
+
+      return Object.entries(buckets)
+        .filter(([, g]) => g.tasks.length > 0)
+        .map(([key, g]) => ({ key, ...g }));
+    }
+
+    // Default: Group cleanly by vibrant color-coded Category
+    const groups: TaskGroup[] = [];
+    for (const cat of store.settings.categories) {
+      const list = filteredTasks.filter((t) => t.categoryId === cat.id);
+      if (list.length > 0) {
+        groups.push({ key: cat.id, title: cat.name, emoji: cat.emoji, category: cat, tasks: list });
       }
-      return groups;
     }
-
-    if (effectiveGroupBy === 'bucket') {
-      const order: Bucket[] = ['this-week', 'upcoming', 'brain-dump', 'someday'];
-      return order
-        .map((b) => ({
-          key: b,
-          title: BUCKET_LABELS[b].title,
-          emoji: BUCKET_LABELS[b].emoji,
-          tasks: filteredTasks.filter((t) => t.bucket === b),
-        }))
-        .filter((g) => g.tasks.length > 0);
+    const uncategorized = filteredTasks.filter((t) => !categoryMap.has(t.categoryId));
+    if (uncategorized.length > 0) {
+      groups.push({ key: 'other', title: 'Other', emoji: '📝', tasks: uncategorized });
     }
-
-    // Group by due urgency
-    const buckets: Record<string, { title: string; emoji: string; tasks: Task[] }> = {
-      overdue: { title: 'Overdue', emoji: '⏰', tasks: [] },
-      today: { title: 'Today', emoji: '☀️', tasks: [] },
-      soon: { title: 'Coming Up This Week', emoji: '📅', tasks: [] },
-      later: { title: 'Later in 2027', emoji: '🗓️', tasks: [] },
-      none: { title: 'No Deadline', emoji: '💭', tasks: [] },
-    };
-
-    for (const t of filteredTasks) {
-      const u = getDueStatus(t.dueDate).urgency;
-      if (u === 'overdue') buckets.overdue.tasks.push(t);
-      else if (u === 'today') buckets.today.tasks.push(t);
-      else if (u === 'tomorrow' || u === 'soon') buckets.soon.tasks.push(t);
-      else if (u === 'later') buckets.later.tasks.push(t);
-      else buckets.none.tasks.push(t);
-    }
-
-    return Object.entries(buckets)
-      .filter(([, g]) => g.tasks.length > 0)
-      .map(([key, g]) => ({ key, ...g }));
-  }, [categoryMap, effectiveGroupBy, filteredTasks, store.settings.categories]);
+    return groups;
+  }, [activeView, categoryMap, filteredTasks, store.settings.categories]);
 
   const selectedTask = useMemo(
     () => store.tasks.find((t) => t.id === selectedTaskId) || null,
@@ -189,24 +152,12 @@ export default function App() {
   const selectedCategory = selectedCategoryId ? categoryMap.get(selectedCategoryId) : null;
 
   const viewHeading = selectedCategory
-    ? `${selectedCategory.emoji} ${selectedCategory.name}`
+    ? selectedCategory.name
     : activeView === 'all'
-      ? 'Shared Action List'
-      : activeView === 'brain-dump'
-        ? 'Brain Dump'
-        : activeView === 'upcoming'
-          ? 'Upcoming Deadlines'
-          : '2027 Done Together';
-
-  const viewSubheading = selectedCategory
-    ? `Auto-sorted tasks & ideas in ${selectedCategory.name}`
-    : activeView === 'all'
-      ? `${myName} & ${partnerName} · Automatically sorted by category`
-      : activeView === 'brain-dump'
-        ? 'Capture rough ideas, house wishes, and someday thoughts — no deadline needed'
-        : activeView === 'upcoming'
-          ? 'Everything with a target date, in chronological order'
-          : `${counts.done} ${counts.done === 1 ? 'thing' : 'things'} accomplished together so far`;
+      ? store.settings.appTitle
+      : activeView === 'upcoming'
+        ? 'Deadlines'
+        : 'Done in 2027';
 
   const toggleGroupCollapse = (key: string) => {
     setCollapsedGroups((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -230,25 +181,10 @@ export default function App() {
       typeof window !== 'undefined' &&
       window.matchMedia('(prefers-color-scheme: dark)').matches);
 
-  const personFilterPills: { id: PersonFilter; label: string }[] = [
-    { id: 'all', label: 'Everyone' },
-    { id: 'me', label: myName },
-    { id: 'partner', label: partnerName },
-    { id: 'both', label: 'Together' },
-    { id: 'unassigned', label: 'Up for grabs' },
-  ];
-
   const defaultAssigneeForQuickAdd: Assignee =
-    personFilter === 'me' || personFilter === 'partner' || personFilter === 'unassigned'
-      ? personFilter
-      : 'both';
+    personFilter === 'me' || personFilter === 'partner' ? personFilter : 'both';
 
-  const defaultBucketForQuickAdd: Bucket =
-    activeView === 'brain-dump'
-      ? 'brain-dump'
-      : activeView === 'upcoming'
-        ? 'this-week'
-        : 'brain-dump';
+  const activePersonStyle = PERSON_COLOR_STYLES[store.activePerson];
 
   return (
     <div className="flex min-h-dvh bg-[#FAF8F4] text-[#1E1C1A] dark:bg-[#161513] dark:text-[#F2EFE9]">
@@ -273,87 +209,91 @@ export default function App() {
 
       {/* Main Content */}
       <main className="flex-1 overflow-y-auto pb-28 md:pb-12">
-        {/* Mobile Top Bar */}
-        <header className="sticky top-0 z-20 flex items-center justify-between border-b border-[#EAE4DA] bg-[#FAF8F4]/92 px-4 py-3 backdrop-blur-md md:hidden dark:border-[#2A2622] dark:bg-[#161513]/92">
-          <div>
-            <span className="font-editorial text-2xl leading-none">{store.settings.appTitle}</span>
-            <button
-              type="button"
-              onClick={() => openSettings('cloud')}
-              className="ml-2 inline-flex items-center gap-1 rounded-full bg-[#EFEAE0] px-2 py-0.5 text-[10px] font-semibold text-[#6E685F] dark:bg-[#262320] dark:text-[#ABA49A]"
-            >
-              {store.syncStatus === 'synced' ? (
-                <>
-                  <Cloud className="h-2.5 w-2.5 text-[#4F7A5B]" /> Live
-                </>
-              ) : (
-                <>
-                  <CloudOff className="h-2.5 w-2.5" /> Local
-                </>
+        <div className="mx-auto max-w-2xl px-4 pt-5 sm:px-8 sm:pt-9">
+          {/* Clean, airy header */}
+          <header className="mb-5 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              {selectedCategory && (
+                <span
+                  className={`h-3.5 w-3.5 shrink-0 rounded-full ${CATEGORY_COLOR_STYLES[selectedCategory.color].dot}`}
+                />
               )}
-            </button>
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() =>
-                store.setActivePerson(store.activePerson === 'me' ? 'partner' : 'me')
-              }
-              className="rounded-full border border-[#E5DDD1] bg-white px-2.5 py-1 text-xs font-semibold text-[#4C463F] dark:border-[#35312C] dark:bg-[#24211E] dark:text-[#D1CBC1]"
-              title="Tap to switch who is adding tasks"
-            >
-              As: {store.getPersonName(store.activePerson)}
-            </button>
-            <button
-              type="button"
-              onClick={toggleTheme}
-              className="rounded-xl p-1.5 text-[#7D766C]"
-              aria-label="Toggle dark mode"
-            >
-              {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-            </button>
-          </div>
-        </header>
-
-        <div className="mx-auto max-w-4xl px-4 pt-6 sm:px-8 sm:pt-9">
-          {/* Page Header */}
-          <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <h2 className="font-editorial text-4xl leading-tight tracking-tight text-[#1E1C1A] sm:text-[42px] dark:text-[#F2EFE9]">
+              <h2 className="font-editorial truncate text-[34px] leading-none tracking-tight text-[#1E1C1A] sm:text-[42px] dark:text-[#F2EFE9]">
                 {viewHeading}
               </h2>
-              <p className="mt-1 text-sm text-[#7D766C] dark:text-[#9A9389]">{viewSubheading}</p>
             </div>
 
-            {/* Search */}
-            <div className="relative w-full sm:w-60">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9A9389]" />
+            <div className="flex shrink-0 items-center gap-1.5">
+              {/* Mobile active-person colored pill */}
+              <button
+                type="button"
+                onClick={() =>
+                  store.setActivePerson(store.activePerson === 'me' ? 'partner' : 'me')
+                }
+                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold md:hidden ${activePersonStyle.pill}`}
+                title="Tap to switch who is adding tasks"
+              >
+                <span className={`h-2 w-2 rounded-full ${activePersonStyle.dot}`} />
+                {store.getPersonName(store.activePerson)}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchOpen((v) => !v);
+                  if (searchOpen) setSearchQuery('');
+                }}
+                aria-label="Search tasks"
+                className={`rounded-xl p-2 transition ${
+                  searchOpen || searchQuery
+                    ? 'bg-[#1E1C1A] text-white dark:bg-[#F2EFE9] dark:text-[#161513]'
+                    : 'text-[#7D766C] hover:bg-[#EFEAE0] dark:hover:bg-[#2A2723]'
+                }`}
+              >
+                <Search className="h-4 w-4" />
+              </button>
+
+              <button
+                type="button"
+                onClick={toggleTheme}
+                aria-label="Toggle dark mode"
+                className="rounded-xl p-2 text-[#7D766C] hover:bg-[#EFEAE0] md:hidden dark:hover:bg-[#2A2723]"
+              >
+                {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+              </button>
+            </div>
+          </header>
+
+          {/* Expandable Search Input (hidden unless opened) */}
+          {searchOpen && (
+            <div className="animate-fade-up relative mb-4">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9A9389]" />
               <input
+                autoFocus
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search tasks or notes…"
-                className="w-full rounded-xl border border-[#E6DFD4] bg-white py-2 pl-9 pr-8 text-sm text-[#1E1C1A] placeholder:text-[#A19A90] focus:border-[#C8643B] focus:outline-none dark:border-[#302C27] dark:bg-[#201E1B] dark:text-[#F2EFE9]"
+                placeholder="Search tasks…"
+                className="paper-card w-full rounded-2xl py-2.5 pl-10 pr-9 text-sm text-[#1E1C1A] placeholder:text-[#A19A90] focus:border-[#D9532F] focus:outline-none dark:text-[#F2EFE9]"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#9A9389] hover:text-[#1E1C1A]"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#9A9389]"
                 >
-                  <X className="h-3.5 w-3.5" />
+                  <X className="h-4 w-4" />
                 </button>
               )}
             </div>
-          </div>
+          )}
 
-          {/* Quick-Add Brain Dump Composer */}
+          {/* Bare-bones Quick-Add */}
           {activeView !== 'done' && (
-            <div className="mb-6">
+            <div className="mb-4">
               <QuickAdd
                 settings={store.settings}
-                defaultBucket={defaultBucketForQuickAdd}
+                defaultBucket={activeView === 'upcoming' ? 'this-week' : 'brain-dump'}
                 defaultAssignee={defaultAssigneeForQuickAdd}
                 defaultCategoryId={selectedCategoryId}
                 onAdd={(input) => {
@@ -363,149 +303,141 @@ export default function App() {
             </div>
           )}
 
-          {/* Filter & Grouping Toolbar */}
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {personFilterPills.map((pill) => {
-                const active = personFilter === pill.id;
-                return (
-                  <button
-                    key={pill.id}
-                    type="button"
-                    onClick={() => setPersonFilter(pill.id)}
-                    className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
-                      active
-                        ? 'bg-[#1E1C1A] text-[#FAF8F4] dark:bg-[#F2EFE9] dark:text-[#171614]'
-                        : 'border border-[#E6DFD4] bg-white text-[#5C564E] hover:border-[#CFC4B4] dark:border-[#302C27] dark:bg-[#201E1B] dark:text-[#B5AEA4]'
-                    }`}
-                  >
-                    {pill.label}
-                  </button>
-                );
-              })}
-            </div>
+          {/* Color-coded Person Filter Bar (doubles as unmistakable color legend!) */}
+          <div className="mb-6 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setPersonFilter('all')}
+              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                personFilter === 'all'
+                  ? 'bg-[#1E1C1A] text-white shadow-xs dark:bg-[#F2EFE9] dark:text-[#161513]'
+                  : 'bg-white text-[#5C564E] ring-1 ring-inset ring-[#E6DFD4] hover:bg-[#F3EFE8] dark:bg-[#211F1C] dark:text-[#B5AEA4] dark:ring-[#322E29]'
+              }`}
+            >
+              All
+            </button>
 
-            {activeView !== 'upcoming' && activeView !== 'done' && !selectedCategoryId && (
-              <div className="flex items-center gap-1.5 text-xs text-[#7D766C]">
-                <span>Group:</span>
-                <select
-                  value={groupBy}
-                  onChange={(e) => setGroupBy(e.target.value as GroupBy)}
-                  aria-label="Group tasks by"
-                  className="rounded-lg border border-[#E6DFD4] bg-white px-2.5 py-1 text-xs font-semibold text-[#3D3832] focus:border-[#C8643B] focus:outline-none dark:border-[#302C27] dark:bg-[#201E1B] dark:text-[#DFD9D0]"
-                >
-                  <option value="category">Category (auto)</option>
-                  <option value="bucket">Timeframe</option>
-                  <option value="due">Deadline</option>
-                  <option value="none">Flat list</option>
-                </select>
-              </div>
-            )}
-          </div>
-
-          {/* Mobile category horizontal strip */}
-          {activeView === 'all' && (
-            <div className="mb-4 flex gap-1.5 overflow-x-auto pb-1 md:hidden">
-              <button
-                type="button"
-                onClick={() => setSelectedCategoryId(null)}
-                className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium ${
-                  !selectedCategoryId
-                    ? 'bg-[#C8643B] text-white'
-                    : 'bg-[#EFEAE0] text-[#5C564E] dark:bg-[#262320] dark:text-[#B5AEA4]'
-                }`}
-              >
-                All categories
-              </button>
-              {store.settings.categories.map((cat) => (
+            {(
+              [
+                { id: 'me', label: myName },
+                { id: 'partner', label: partnerName },
+                { id: 'both', label: 'Shared' },
+              ] as const
+            ).map((pill) => {
+              const active = personFilter === pill.id;
+              const style = PERSON_COLOR_STYLES[pill.id];
+              return (
                 <button
-                  key={cat.id}
+                  key={pill.id}
                   type="button"
-                  onClick={() =>
-                    setSelectedCategoryId(selectedCategoryId === cat.id ? null : cat.id)
-                  }
-                  className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium ${
-                    selectedCategoryId === cat.id
-                      ? 'bg-[#C8643B] text-white'
-                      : 'bg-[#EFEAE0] text-[#5C564E] dark:bg-[#262320] dark:text-[#B5AEA4]'
+                  onClick={() => setPersonFilter(active ? 'all' : pill.id)}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                    active ? style.activeFilter : style.idleFilter
                   }`}
                 >
-                  {cat.emoji} {cat.name}
+                  {pill.id === 'both' ? (
+                    <span className="flex -space-x-0.5">
+                      <span
+                        className={`h-2 w-2 rounded-full ring-1 ${
+                          active
+                            ? 'bg-white ring-[#D97706]'
+                            : 'bg-[#2563EB] ring-[#FFFBEB] dark:ring-[#451A03]'
+                        }`}
+                      />
+                      <span
+                        className={`h-2 w-2 rounded-full ring-1 ${
+                          active
+                            ? 'bg-white/75 ring-[#D97706]'
+                            : 'bg-[#C8286B] ring-[#FFFBEB] dark:ring-[#451A03]'
+                        }`}
+                      />
+                    </span>
+                  ) : (
+                    <span
+                      className={`h-2 w-2 rounded-full ${active ? 'bg-white' : style.dot}`}
+                    />
+                  )}
+                  {pill.label}
                 </button>
-              ))}
-            </div>
-          )}
+              );
+            })}
+          </div>
 
-          {/* Task Groups */}
+          {/* Grouped Category Cards */}
           {filteredTasks.length === 0 ? (
             <div className="paper-card flex flex-col items-center justify-center rounded-3xl px-6 py-16 text-center">
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#C8643B]/10 text-[#C8643B]">
-                <Sparkles className="h-6 w-6" />
+              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#D9532F]/12 text-[#D9532F]">
+                <Sparkles className="h-5 w-5" />
               </div>
-              <h3 className="mt-4 font-editorial text-2xl text-[#1E1C1A] dark:text-[#F2EFE9]">
+              <h3 className="mt-3 font-editorial text-2xl text-[#1E1C1A] dark:text-[#F2EFE9]">
                 {searchQuery
-                  ? 'No matching tasks'
+                  ? 'No matches'
                   : activeView === 'done'
                     ? 'Nothing ticked off yet'
-                    : 'All clear here'}
+                    : 'All clear'}
               </h3>
-              <p className="mt-1 max-w-sm text-sm text-[#7D766C] dark:text-[#9A9389]">
+              <p className="mt-1 text-sm text-[#847D73] dark:text-[#9A9389]">
                 {searchQuery
-                  ? 'Try a different keyword or clear the person filter.'
-                  : activeView === 'done'
-                    ? 'Completed tasks will gather here as your 2027 highlight reel.'
-                    : 'Drop an idea in the quick-add box above and it will sort itself into the right category.'}
+                  ? 'Try another search word.'
+                  : 'Add something above and it will auto-sort into its category.'}
               </p>
             </div>
           ) : (
-            <div className="space-y-6">
+            <div className="space-y-5">
               {groupedTasks.map((group) => {
                 const collapsed = Boolean(collapsedGroups[group.key]);
+                const cStyle = group.category
+                  ? CATEGORY_COLOR_STYLES[group.category.color]
+                  : CATEGORY_COLOR_STYLES.stone;
+
                 return (
-                  <section key={group.key}>
+                  <section
+                    key={group.key}
+                    className={`overflow-hidden rounded-2xl border bg-white shadow-[0_1px_3px_rgba(30,28,26,0.04)] dark:bg-[#201E1B] ${cStyle.cardBorder}`}
+                  >
                     {group.title && (
                       <button
                         type="button"
                         onClick={() => toggleGroupCollapse(group.key)}
-                        className="mb-2.5 flex w-full items-center gap-2 px-1 text-left group"
+                        className={`flex w-full items-center justify-between px-4 py-2.5 text-left transition ${cStyle.headerBg}`}
                       >
-                        <span className="text-[#9A9389] transition group-hover:text-[#1E1C1A] dark:group-hover:text-white">
-                          {collapsed ? (
-                            <ChevronRight className="h-4 w-4" />
-                          ) : (
-                            <ChevronDown className="h-4 w-4" />
-                          )}
-                        </span>
-                        <span className="text-base">{group.emoji}</span>
-                        <h3 className="text-sm font-bold tracking-tight text-[#3A3530] dark:text-[#E5DFD6]">
-                          {group.title}
-                        </h3>
-                        <span className="rounded-full bg-[#EFEAE0] px-2 py-0.5 text-[11px] font-semibold text-[#7D766C] dark:bg-[#292622] dark:text-[#9E978D]">
-                          {group.tasks.length}
-                        </span>
+                        <div className="flex items-center gap-2.5">
+                          <span className={`h-2.5 w-2.5 rounded-full ${cStyle.dot}`} />
+                          <span className="text-sm">{group.emoji}</span>
+                          <h3 className={`text-[13px] font-bold tracking-tight ${cStyle.headerText}`}>
+                            {group.title}
+                          </h3>
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${cStyle.countPill}`}
+                          >
+                            {group.tasks.length}
+                          </span>
+                          <span className={`${cStyle.headerText} opacity-70`}>
+                            {collapsed ? (
+                              <ChevronRight className="h-4 w-4" />
+                            ) : (
+                              <ChevronDown className="h-4 w-4" />
+                            )}
+                          </span>
+                        </div>
                       </button>
                     )}
 
                     {!collapsed && (
-                      <div className="space-y-2">
+                      <div className="divide-y divide-[#F2ECE2] dark:divide-[#2B2824]">
                         {group.tasks.map((task) => (
                           <TaskRow
                             key={task.id}
                             task={task}
                             category={categoryMap.get(task.categoryId)}
                             settings={store.settings}
-                            showCategoryBadge={effectiveGroupBy !== 'category'}
+                            showCategoryBadge={!group.category}
                             isSelected={selectedTaskId === task.id}
                             onSelect={() => setSelectedTaskId(task.id)}
                             onToggleComplete={() => store.toggleComplete(task.id)}
-                            onToggleStar={() =>
-                              store.updateTask(
-                                task.id,
-                                { starred: !task.starred },
-                                { silent: true }
-                              )
-                            }
-                            onNudge={() => void store.nudgeTask(task.id)}
                           />
                         ))}
                       </div>

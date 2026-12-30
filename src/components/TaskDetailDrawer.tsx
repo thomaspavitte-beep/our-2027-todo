@@ -7,12 +7,12 @@ import {
   Link2,
   Plus,
   Sparkles,
-  Star,
   Trash2,
   Wallet,
   X,
 } from 'lucide-react';
-import type { Assignee, Bucket, HouseholdSettings, Task } from '../types';
+import type { Assignee, HouseholdSettings, Task } from '../types';
+import { CATEGORY_COLOR_STYLES, PERSON_COLOR_STYLES } from '../data/categories';
 import { addDaysIso, formatRelativeTime, nextWeekendIso, todayIso } from '../lib/dates';
 
 interface TaskDetailDrawerProps {
@@ -28,13 +28,6 @@ interface TaskDetailDrawerProps {
   onDelete: (taskId: string) => void;
   onNudge: (taskId: string) => void;
 }
-
-const BUCKETS: { id: Bucket; label: string }[] = [
-  { id: 'brain-dump', label: 'Brain Dump' },
-  { id: 'this-week', label: 'This Week' },
-  { id: 'upcoming', label: 'Upcoming' },
-  { id: 'someday', label: 'Someday 2027' },
-];
 
 export function TaskDetailDrawer({
   task,
@@ -125,51 +118,34 @@ export function TaskDetailDrawer({
   };
 
   const assignees: { id: Assignee; label: string }[] = [
-    { id: 'both', label: 'Both of us' },
+    { id: 'both', label: 'Shared' },
     { id: 'me', label: myName },
     { id: 'partner', label: partnerName },
-    { id: 'unassigned', label: 'Up for grabs' },
+    { id: 'unassigned', label: 'Open' },
   ];
 
   return (
     <div className="fixed inset-0 z-40 flex justify-end">
-      {/* Backdrop */}
       <div
         onClick={onClose}
         className="fixed inset-0 bg-[#1E1C1A]/25 backdrop-blur-[2px] transition-opacity dark:bg-black/50"
       />
 
-      {/* Panel */}
       <aside className="relative z-10 flex h-full w-full max-w-md flex-col border-l border-[#E8E1D6] bg-[#FAF8F4] shadow-2xl dark:border-[#302C27] dark:bg-[#1B1917]">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-[#EAE4DA] px-5 py-4 dark:border-[#2C2824]">
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => onToggleComplete(task.id)}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition ${
-                task.completed
-                  ? 'border-[#4F7A5B] bg-[#4F7A5B] text-white'
-                  : 'border-[#DDD4C6] bg-white text-[#4C463F] hover:border-[#4F7A5B] hover:text-[#4F7A5B] dark:border-[#3B3630] dark:bg-[#24211E] dark:text-[#D1CBC1]'
-              }`}
-            >
-              <Check className="h-3.5 w-3.5" />
-              {task.completed ? 'Completed' : 'Mark done'}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onUpdate(task.id, { starred: !task.starred }, { silent: true })}
-              className={`rounded-full border p-1.5 transition ${
-                task.starred
-                  ? 'border-[#D49B35]/40 bg-[#D49B35]/15 text-[#B8801A] dark:text-[#F2C97D]'
-                  : 'border-[#DDD4C6] bg-white text-[#8D867C] hover:text-[#D49B35] dark:border-[#3B3630] dark:bg-[#24211E]'
-              }`}
-              title={task.starred ? 'Remove focus' : 'Mark as focus'}
-            >
-              <Star className={`h-3.5 w-3.5 ${task.starred ? 'fill-current' : ''}`} />
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => onToggleComplete(task.id)}
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
+              task.completed
+                ? 'border-[#288B53] bg-[#288B53] text-white'
+                : 'border-[#DDD4C6] bg-white text-[#4C463F] hover:border-[#288B53] hover:text-[#288B53] dark:border-[#3B3630] dark:bg-[#24211E] dark:text-[#D1CBC1]'
+            }`}
+          >
+            <Check className="h-3.5 w-3.5" />
+            {task.completed ? 'Completed' : 'Mark done'}
+          </button>
 
           <button
             type="button"
@@ -191,9 +167,7 @@ export function TaskDetailDrawer({
               onChange={(e) => setTitle(e.target.value)}
               onBlur={commitTitle}
               onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.currentTarget.blur();
-                }
+                if (e.key === 'Enter') e.currentTarget.blur();
               }}
               className="w-full bg-transparent text-lg font-semibold text-[#1E1C1A] focus:outline-none dark:text-[#F2EFE9]"
             />
@@ -202,71 +176,95 @@ export function TaskDetailDrawer({
               onChange={(e) => setNotes(e.target.value)}
               onBlur={commitNotes}
               rows={3}
-              placeholder="Add notes, measurements, ideas, or context…"
+              placeholder="Add notes, measurements, or extra details…"
               className="mt-2 w-full resize-none bg-transparent text-sm leading-relaxed text-[#5C564E] placeholder:text-[#A49D93] focus:outline-none dark:text-[#C5BEB4] dark:placeholder:text-[#736D65]"
             />
           </div>
 
-          {/* Assignee */}
+          {/* Color-coded Assignee */}
           <div>
             <label className="mb-2 block text-xs font-semibold tracking-wide text-[#7D766C] uppercase">
               Who’s on this?
             </label>
-            <div className="grid grid-cols-2 gap-1.5">
-              {assignees.map((a) => (
-                <button
-                  key={a.id}
-                  type="button"
-                  onClick={() => onUpdate(task.id, { assignee: a.id })}
-                  className={`rounded-xl border px-3 py-2 text-left text-xs font-semibold transition ${
-                    task.assignee === a.id
-                      ? 'border-[#C8643B] bg-[#C8643B]/10 text-[#9F4724] dark:bg-[#C8643B]/20 dark:text-[#F1A382]'
-                      : 'border-[#E6DFD4] bg-white text-[#524C44] hover:border-[#D3C9B9] dark:border-[#302C27] dark:bg-[#22201D] dark:text-[#C7C0B6]'
-                  }`}
-                >
-                  {a.label}
-                </button>
-              ))}
+            <div className="grid grid-cols-2 gap-2">
+              {assignees.map((a) => {
+                const active = task.assignee === a.id;
+                const pStyle = PERSON_COLOR_STYLES[a.id];
+                return (
+                  <button
+                    key={a.id}
+                    type="button"
+                    onClick={() => onUpdate(task.id, { assignee: a.id })}
+                    className={`flex items-center gap-2 rounded-xl px-3 py-2.5 text-left text-xs font-semibold transition ${
+                      active ? pStyle.activeFilter : pStyle.idleFilter
+                    }`}
+                  >
+                    {a.id === 'both' ? (
+                      <span className="flex -space-x-0.5">
+                        <span
+                          className={`h-2 w-2 rounded-full ${
+                            active ? 'bg-white' : 'bg-[#2563EB]'
+                          }`}
+                        />
+                        <span
+                          className={`h-2 w-2 rounded-full ${
+                            active ? 'bg-white/75' : 'bg-[#C8286B]'
+                          }`}
+                        />
+                      </span>
+                    ) : (
+                      <span
+                        className={`h-2 w-2 rounded-full ${active ? 'bg-white' : pStyle.dot}`}
+                      />
+                    )}
+                    {a.label}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
-          {/* Category (with learning feedback) */}
+          {/* Color-coded Category */}
           <div>
             <div className="mb-2 flex items-center justify-between">
               <label className="text-xs font-semibold tracking-wide text-[#7D766C] uppercase">
                 Category
               </label>
               <span className="inline-flex items-center gap-1 text-[11px] text-[#9A9389]">
-                <Sparkles className="h-3 w-3 text-[#C8643B]" />
-                Changes teach auto-sort
+                <Sparkles className="h-3 w-3 text-[#D9532F]" />
+                Teaches auto-sort
               </span>
             </div>
             <div className="grid grid-cols-2 gap-1.5">
-              {settings.categories.map((cat) => (
-                <button
-                  key={cat.id}
-                  type="button"
-                  onClick={() =>
-                    onUpdate(
-                      task.id,
-                      { categoryId: cat.id, categoryAutoAssigned: false },
-                      { learnCategory: true, silent: true }
-                    )
-                  }
-                  className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-left text-xs font-medium transition ${
-                    task.categoryId === cat.id
-                      ? 'border-[#C8643B] bg-[#C8643B]/10 text-[#1E1C1A] dark:bg-[#C8643B]/20 dark:text-[#F2EFE9]'
-                      : 'border-[#E6DFD4] bg-white text-[#524C44] hover:border-[#D3C9B9] dark:border-[#302C27] dark:bg-[#22201D] dark:text-[#C7C0B6]'
-                  }`}
-                >
-                  <span>{cat.emoji}</span>
-                  <span className="truncate">{cat.name}</span>
-                </button>
-              ))}
+              {settings.categories.map((cat) => {
+                const cStyle = CATEGORY_COLOR_STYLES[cat.color];
+                const active = task.categoryId === cat.id;
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() =>
+                      onUpdate(
+                        task.id,
+                        { categoryId: cat.id, categoryAutoAssigned: false },
+                        { learnCategory: true, silent: true }
+                      )
+                    }
+                    className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-left text-xs font-semibold transition ${
+                      active
+                        ? `${cStyle.headerBg} ${cStyle.cardBorder} ${cStyle.headerText}`
+                        : 'border-[#E6DFD4] bg-white text-[#524C44] hover:border-[#D3C9B9] dark:border-[#302C27] dark:bg-[#22201D] dark:text-[#C7C0B6]'
+                    }`}
+                  >
+                    <span className={`h-2 w-2 shrink-0 rounded-full ${cStyle.dot}`} />
+                    <span className="truncate">{cat.name}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
-          {/* Deadline & Horizon */}
+          {/* Deadline */}
           <div className="paper-card space-y-3 rounded-2xl p-4">
             <div className="flex items-center justify-between">
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-wide text-[#7D766C] uppercase">
@@ -293,19 +291,10 @@ export function TaskDetailDrawer({
                 <button
                   key={opt.label}
                   type="button"
-                  onClick={() =>
-                    onUpdate(
-                      task.id,
-                      {
-                        dueDate: opt.date,
-                        bucket: task.bucket === 'brain-dump' ? 'this-week' : task.bucket,
-                      },
-                      { silent: true }
-                    )
-                  }
+                  onClick={() => onUpdate(task.id, { dueDate: opt.date }, { silent: true })}
                   className={`rounded-lg px-2.5 py-1 text-xs font-medium transition ${
                     task.dueDate === opt.date
-                      ? 'bg-[#C8643B] text-white'
+                      ? 'bg-[#D9532F] text-white'
                       : 'bg-[#FAF8F4] text-[#524C44] hover:bg-[#EFEAE0] dark:bg-[#2B2824] dark:text-[#D1CBC1]'
                   }`}
                 >
@@ -320,41 +309,19 @@ export function TaskDetailDrawer({
               onChange={(e) =>
                 onUpdate(task.id, { dueDate: e.target.value || null }, { silent: true })
               }
-              className="w-full rounded-xl border border-[#E5DDD1] bg-[#FAF8F4] px-3 py-2 text-sm text-[#1E1C1A] focus:border-[#C8643B] focus:outline-none dark:border-[#35312C] dark:bg-[#1A1816] dark:text-[#F2EFE9]"
+              className="w-full rounded-xl border border-[#E5DDD1] bg-[#FAF8F4] px-3 py-2 text-sm text-[#1E1C1A] focus:border-[#D9532F] focus:outline-none dark:border-[#35312C] dark:bg-[#1A1816] dark:text-[#F2EFE9]"
             />
-
-            <div className="pt-1">
-              <label className="mb-1.5 block text-xs font-semibold tracking-wide text-[#7D766C] uppercase">
-                Timeframe
-              </label>
-              <div className="grid grid-cols-2 gap-1.5">
-                {BUCKETS.map((b) => (
-                  <button
-                    key={b.id}
-                    type="button"
-                    onClick={() => onUpdate(task.id, { bucket: b.id }, { silent: true })}
-                    className={`rounded-xl border px-2.5 py-1.5 text-xs font-medium transition ${
-                      task.bucket === b.id
-                        ? 'border-[#C8643B] bg-[#C8643B]/10 text-[#9F4724] dark:bg-[#C8643B]/20 dark:text-[#F1A382]'
-                        : 'border-[#EAE4DA] bg-[#FAF8F4] text-[#5C564E] hover:border-[#D4CBB9] dark:border-[#322E29] dark:bg-[#2A2723] dark:text-[#C5BEB4]'
-                    }`}
-                  >
-                    {b.label}
-                  </button>
-                ))}
-              </div>
-            </div>
           </div>
 
-          {/* Subtasks mini-checklist */}
+          {/* Mini Checklist */}
           <div className="paper-card rounded-2xl p-4">
             <div className="mb-2.5 flex items-center justify-between">
               <span className="text-xs font-semibold tracking-wide text-[#7D766C] uppercase">
-                Mini Checklist
+                Checklist
               </span>
               {task.subtasks.length > 0 && (
                 <span className="text-xs text-[#9A9389]">
-                  {task.subtasks.filter((s) => s.done).length}/{task.subtasks.length} done
+                  {task.subtasks.filter((s) => s.done).length}/{task.subtasks.length}
                 </span>
               )}
             </div>
@@ -370,7 +337,7 @@ export function TaskDetailDrawer({
                     onClick={() => toggleSubtask(st.id)}
                     className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition ${
                       st.done
-                        ? 'border-[#4F7A5B] bg-[#4F7A5B] text-white'
+                        ? 'border-[#288B53] bg-[#288B53] text-white'
                         : 'border-[#C5BDB2] hover:border-[#7D766C] dark:border-[#554F47]'
                     }`}
                   >
@@ -401,11 +368,11 @@ export function TaskDetailDrawer({
                 value={newSubtask}
                 onChange={(e) => setNewSubtask(e.target.value)}
                 placeholder="Add a step…"
-                className="flex-1 rounded-xl border border-[#E6DFD4] bg-[#FAF8F4] px-3 py-1.5 text-sm text-[#1E1C1A] placeholder:text-[#A49D93] focus:border-[#C8643B] focus:outline-none dark:border-[#35312C] dark:bg-[#1A1816] dark:text-[#F2EFE9]"
+                className="flex-1 rounded-xl border border-[#E6DFD4] bg-[#FAF8F4] px-3 py-1.5 text-sm text-[#1E1C1A] placeholder:text-[#A49D93] focus:border-[#D9532F] focus:outline-none dark:border-[#35312C] dark:bg-[#1A1816] dark:text-[#F2EFE9]"
               />
               <button
                 type="submit"
-                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#EFEAE0] text-[#524C44] transition hover:bg-[#C8643B] hover:text-white dark:bg-[#2E2A26] dark:text-[#D1CBC1]"
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#EFEAE0] text-[#524C44] transition hover:bg-[#D9532F] hover:text-white dark:bg-[#2E2A26] dark:text-[#D1CBC1]"
                 aria-label="Add step"
               >
                 <Plus className="h-4 w-4" />
@@ -417,7 +384,7 @@ export function TaskDetailDrawer({
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="paper-card rounded-2xl p-3.5">
               <label className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-[#7D766C] uppercase">
-                <Link2 className="h-3.5 w-3.5" /> Reference Link
+                <Link2 className="h-3.5 w-3.5" /> Link
               </label>
               <div className="flex items-center gap-1.5">
                 <input
@@ -425,7 +392,7 @@ export function TaskDetailDrawer({
                   value={link}
                   onChange={(e) => setLink(e.target.value)}
                   onBlur={commitLink}
-                  placeholder="bunnings.com.au/…"
+                  placeholder="https://…"
                   className="w-full bg-transparent text-sm text-[#1E1C1A] placeholder:text-[#A49D93] focus:outline-none dark:text-[#F2EFE9]"
                 />
                 {link.trim() && (
@@ -433,7 +400,7 @@ export function TaskDetailDrawer({
                     href={link.startsWith('http') ? link : `https://${link}`}
                     target="_blank"
                     rel="noreferrer"
-                    className="shrink-0 rounded-lg p-1 text-[#526D82] hover:bg-[#F3EFE8] dark:text-[#A4C1D8]"
+                    className="shrink-0 rounded-lg p-1 text-[#3563A8] hover:bg-[#F3EFE8] dark:text-[#93BCFA]"
                   >
                     <ExternalLink className="h-3.5 w-3.5" />
                   </a>
@@ -443,7 +410,7 @@ export function TaskDetailDrawer({
 
             <div className="paper-card rounded-2xl p-3.5">
               <label className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-[#7D766C] uppercase">
-                <Wallet className="h-3.5 w-3.5" /> Rough Budget
+                <Wallet className="h-3.5 w-3.5" /> Budget
               </label>
               <input
                 type="text"
@@ -466,10 +433,10 @@ export function TaskDetailDrawer({
           <button
             type="button"
             onClick={() => onNudge(task.id)}
-            className="inline-flex items-center gap-2 rounded-xl border border-[#C8643B]/30 bg-[#C8643B]/10 px-3.5 py-2 text-xs font-semibold text-[#9F4724] transition hover:bg-[#C8643B]/18 dark:text-[#F1A382]"
+            className="inline-flex items-center gap-2 rounded-xl border border-[#D9532F]/30 bg-[#D9532F]/10 px-3.5 py-2 text-xs font-semibold text-[#A9391A] transition hover:bg-[#D9532F]/18 dark:text-[#FFA68A]"
           >
             <BellRing className="h-3.5 w-3.5" />
-            Send gentle nudge
+            Nudge partner
           </button>
 
           <button
