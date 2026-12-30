@@ -83,9 +83,8 @@ service cloud.firestore {
         'email' in request.auth.token &&
         request.auth.token.email is string &&
         request.auth.token.email.lower() in [
-          'thomaspavitte@gmail.com'
-          // Add Jasmine's verified Google email below once confirmed, e.g.:
-          // , 'jasmine-email@gmail.com'
+          'thomaspavitte@gmail.com',
+          'jasphoebe@gmail.com'
         ];
     }
 

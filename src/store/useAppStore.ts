@@ -42,7 +42,7 @@ export const DEFAULT_SETTINGS: HouseholdSettings = {
   appTitle: 'Our 2027',
   profiles: {
     me: { name: 'Thomas', email: 'thomaspavitte@gmail.com' },
-    partner: { name: 'Jasmine', email: '' },
+    partner: { name: 'Jasmine', email: 'jasphoebe@gmail.com' },
   },
   categories: DEFAULT_CATEGORIES,
   learnedKeywords: {},
@@ -81,11 +81,15 @@ function mergeSettings(raw: Partial<HouseholdSettings> | null): HouseholdSetting
   if (!rawMe.name || rawMe.name === 'Me') {
     rawMe.name = 'Thomas';
   }
+  const rawPartner = { ...DEFAULT_SETTINGS.profiles.partner, ...(raw.profiles?.partner || {}) };
+  if (!rawPartner.email) {
+    rawPartner.email = 'jasphoebe@gmail.com';
+  }
   return {
     appTitle: raw.appTitle || DEFAULT_SETTINGS.appTitle,
     profiles: {
       me: rawMe,
-      partner: { ...DEFAULT_SETTINGS.profiles.partner, ...(raw.profiles?.partner || {}) },
+      partner: rawPartner,
     },
     categories:
       Array.isArray(raw.categories) && raw.categories.length > 0
