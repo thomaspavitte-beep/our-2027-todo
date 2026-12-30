@@ -50,3 +50,21 @@ npm run dev
 2. In this app, open **Settings → Phone Pings**, click **Generate** to create a private topic name (e.g. `our2027-cedar-8419`), and toggle **Enable phone notifications**.
 3. In the **ntfy** app on both phones, tap `+` and subscribe to that exact topic name.
 4. Tap **Send Test Ping** in Settings—both phones should buzz within a second!
+
+---
+
+## Setting Up the Automatic Sunday Evening Weekly Email (100% Free)
+
+The workflow in `.github/workflows/weekly-recap.yml` emails both Thomas (`thomaspavitte@gmail.com`) and Jasmine (`jasphoebe@gmail.com`) every Sunday at **7:00 PM Melbourne time** (AEDT; 6:00 PM AEST) with what was completed, what's overdue/due next week, and newly added ideas.
+
+To activate it, add these secrets in your GitHub repo under **Settings → Secrets and variables → Actions → Repository secrets**:
+
+1. **`FIREBASE_SERVICE_ACCOUNT`**:
+   - Open [Firebase Console → Project Settings → Service Accounts](https://console.firebase.google.com/project/our-2027-todo/settings/serviceaccounts/adminsdk).
+   - Click **Generate new private key** and paste the downloaded JSON file contents into this GitHub Secret.
+2. **`GMAIL_APP_PASSWORD`**:
+   - Open [Google Account → Security → App Passwords](https://myaccount.google.com/apppasswords) (requires 2-Step Verification enabled on your Google account).
+   - Create an app password named `Our 2027 Recap` and paste the 16-character password into this GitHub Secret.
+3. *(Optional)* **`GMAIL_USER`** (defaults to `thomaspavitte@gmail.com`) and **`RECIPIENT_EMAILS`** (defaults to `thomaspavitte@gmail.com,jasphoebe@gmail.com`).
+
+Once added, you can send a test email immediately from **GitHub → Actions → Weekly Sunday Recap Email → Run workflow**!

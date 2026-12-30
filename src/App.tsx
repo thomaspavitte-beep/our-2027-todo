@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ChevronDown, ChevronRight, Cloud, LogIn, Moon, Search, Sparkles, Sun, X } from 'lucide-react';
+import { BarChart3, ChevronDown, ChevronRight, Cloud, LogIn, Moon, Search, Sparkles, Sun, X } from 'lucide-react';
 import type { Assignee, Category, Task, ViewId } from './types';
 import { useAppStore } from './store/useAppStore';
 import { CATEGORY_COLOR_STYLES, PERSON_COLOR_STYLES } from './data/categories';
@@ -9,6 +9,7 @@ import { QuickAdd } from './components/QuickAdd';
 import { TaskRow } from './components/TaskRow';
 import { TaskDetailDrawer } from './components/TaskDetailDrawer';
 import { ActivityDrawer } from './components/ActivityDrawer';
+import { WeeklyRecapModal } from './components/WeeklyRecapModal';
 import { SettingsModal, type SettingsTab } from './components/SettingsModal';
 import { ToastContainer } from './components/ToastContainer';
 import { getDueStatus } from './lib/dates';
@@ -34,6 +35,7 @@ export default function App() {
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
   const [activityOpen, setActivityOpen] = useState(false);
+  const [recapOpen, setRecapOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<SettingsTab>('general');
 
@@ -203,6 +205,7 @@ export default function App() {
           setActivityOpen(true);
           store.clearUnreadActivity();
         }}
+        onOpenRecap={() => setRecapOpen(true)}
         onOpenSettings={openSettings}
         onToggleTheme={toggleTheme}
       />
@@ -235,6 +238,16 @@ export default function App() {
               >
                 <span className={`h-2 w-2 rounded-full ${activePersonStyle.dot}`} />
                 {store.getPersonName(store.activePerson)}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setRecapOpen(true)}
+                aria-label="Open weekly recap"
+                title="Weekly Recap"
+                className="rounded-xl p-2 text-[#A9391A] transition hover:bg-[#FDF0EB] dark:text-[#FFA68A] dark:hover:bg-[#2F1D18]"
+              >
+                <BarChart3 className="h-4 w-4" />
               </button>
 
               <button
@@ -505,6 +518,17 @@ export default function App() {
         activity={store.activity}
         settings={store.settings}
         onClose={() => setActivityOpen(false)}
+        onSelectTask={(taskId) => {
+          const exists = store.tasks.some((t) => t.id === taskId);
+          if (exists) setSelectedTaskId(taskId);
+        }}
+      />
+
+      <WeeklyRecapModal
+        open={recapOpen}
+        tasks={store.tasks}
+        settings={store.settings}
+        onClose={() => setRecapOpen(false)}
         onSelectTask={(taskId) => {
           const exists = store.tasks.some((t) => t.id === taskId);
           if (exists) setSelectedTaskId(taskId);

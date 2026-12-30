@@ -1,4 +1,5 @@
 import {
+  BarChart3,
   Bell,
   CalendarClock,
   CheckCircle2,
@@ -30,6 +31,7 @@ interface SidebarProps {
   onSelectCategory: (catId: string | null) => void;
   onSwitchPerson: (person: PersonId) => void;
   onOpenActivity: () => void;
+  onOpenRecap: () => void;
   onOpenSettings: (tab?: 'general' | 'categories' | 'notifications' | 'cloud') => void;
   onToggleTheme: () => void;
 }
@@ -46,6 +48,7 @@ export function Sidebar({
   onSelectCategory,
   onSwitchPerson,
   onOpenActivity,
+  onOpenRecap,
   onOpenSettings,
   onToggleTheme,
 }: SidebarProps) {
@@ -237,6 +240,15 @@ export function Sidebar({
             })}
           </div>
         </div>
+
+        <button
+          type="button"
+          onClick={onOpenRecap}
+          className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-[#F2CFC4] bg-[#FDF0EB] px-3 py-2 text-xs font-semibold text-[#A9391A] transition hover:bg-[#FCE4DB] dark:border-[#5C2D20] dark:bg-[#2F1D18] dark:text-[#FFA68A]"
+        >
+          <BarChart3 className="h-3.5 w-3.5" />
+          Weekly Recap
+        </button>
 
         <div className="grid grid-cols-2 gap-1.5">
           <button
