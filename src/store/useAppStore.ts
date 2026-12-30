@@ -41,7 +41,7 @@ const ACTIVE_PERSON_KEY = 'our2027_active_person_v1';
 export const DEFAULT_SETTINGS: HouseholdSettings = {
   appTitle: 'Our 2027',
   profiles: {
-    me: { name: 'Me', email: '' },
+    me: { name: 'Me', email: 'thomaspavitte@gmail.com' },
     partner: { name: 'Jasmine', email: '' },
   },
   categories: DEFAULT_CATEGORIES,

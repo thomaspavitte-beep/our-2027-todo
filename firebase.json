@@ -1,0 +1,21 @@
+{
+  "firestore": {
+    "database": "(default)",
+    "location": "australia-southeast2",
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  },
+  "auth": {
+    "providers": {
+      "googleSignIn": {
+        "oAuthBrandDisplayName": "Our 2027",
+        "supportEmail": "thomaspavitte@gmail.com",
+        "authorizedRedirectUris": [
+          "https://our-2027-todo.firebaseapp.com/__/auth/handler",
+          "https://thomaspavitte-beep.github.io",
+          "http://localhost:5173"
+        ]
+      }
+    }
+  }
+}

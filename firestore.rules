@@ -1,14 +1,334 @@
 rules_version = '2';
 
-// Replace the two email addresses below with your Google email and Jasmine's Google email,
-// then paste into Firebase Console → Firestore Database → Rules.
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Private two-person shared to-do web app ("Our 2027").
+// All documents live beneath the single allowed household ID: "our-2027".
+// Access is restricted exclusively to verified Google accounts listed in
+// `isAllowedMember()`.
+//
+// Collection: households/{householdId}/tasks/{taskId}
+// Document ID: task.id (e.g. "task-<uuid>" or "sample-<n>")
+// Operations: read, create, update, delete
+// Fields:
+//   - id: string (required, immutable, must equal taskId, 1..80 chars)
+//   - title: string (required, 1..300 chars)
+//   - notes: string (required, 0..5000 chars)
+//   - categoryId: string (required, 1..80 chars)
+//   - categoryAutoAssigned: bool (optional)
+//   - assignee: string (required, enum: 'me' | 'partner' | 'both' | 'unassigned')
+//   - dueDate: string | null (required key, null or YYYY-MM-DD)
+//   - bucket: string (required, enum: 'brain-dump' | 'this-week' | 'upcoming' | 'someday')
+//   - starred: bool (required)
+//   - completed: bool (required)
+//   - completedAt: string | null (required key, null when incomplete, ISO 8601 when completed)
+//   - completedBy: string | null (required key, null when incomplete, 'me' | 'partner' when completed)
+//   - createdAt: string (required, immutable, ISO 8601 timestamp string)
+//   - createdBy: string (required, immutable, enum: 'me' | 'partner')
+//   - updatedAt: string (required, ISO 8601 timestamp string)
+//   - subtasks: list<Subtask> (required, max 50 items; each item has { id, text, done })
+//   - link: string (required, 0..2000 chars, disallows javascript:/data:/vbscript: schemes)
+//   - budget: string (required, 0..80 chars)
+//
+// Collection: households/{householdId}/activity/{activityId}
+// Document ID: item.id (e.g. "act-<uuid>")
+// Operations: read, create (append-only; updates and deletes denied)
+// Queries: orderBy('createdAt', 'desc'), limit(80)
+// Fields:
+//   - id: string (required, must equal activityId, 1..80 chars)
+//   - type: string (required, enum: 'added' | 'completed' | 'reopened' | 'assigned' | 'nudged' | 'updated')
+//   - actor: string (required, enum: 'me' | 'partner')
+//   - taskId: string (required, 1..80 chars)
+//   - taskTitle: string (required, 1..300 chars)
+//   - detail: string (optional, 0..300 chars)
+//   - createdAt: string (required, ISO 8601 timestamp string)
+//
+// Document: households/{householdId}/meta/settings
+// Document ID: fixed singleton "settings"
+// Operations: read, create, update (delete denied)
+// Fields:
+//   - appTitle: string (required, 0..100 chars)
+//   - profiles: map { me: PersonProfile, partner: PersonProfile } (required)
+//       PersonProfile: { name: string (0..80), email: string (0..254) }
+//   - categories: list<Category> (required, 1..40 items)
+//       Category: { id, name, emoji, color, keywords (max 150 items) }
+//   - learnedKeywords: map<string, string> (required, max 500 entries)
+//   - ntfy: map (required)
+//       { enabled, topic, serverUrl, notifyOnAdd, notifyOnAssign, notifyOnComplete, notifyOnNudge }
+//   - theme: string (required, enum: 'system' | 'light' | 'dark')
+//
+// ===============================================================
+
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /households/{householdId}/{document=**} {
-      allow read, write: if request.auth != null && (
-        request.auth.token.email == "YOUR_EMAIL@gmail.com" ||
-        request.auth.token.email == "JASMINE_EMAIL@gmail.com"
-      );
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the user is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the authenticated user has a verified email in the household allowlist.
+    // Authority is derived strictly from the Firebase Auth ID token, never from
+    // Firestore document fields (such as profiles.*.email).
+    function isAllowedMember() {
+      return isAuthenticated() &&
+        'email_verified' in request.auth.token &&
+        request.auth.token.email_verified == true &&
+        'email' in request.auth.token &&
+        request.auth.token.email is string &&
+        request.auth.token.email.lower() in [
+          'thomaspavitte@gmail.com'
+          // Add Jasmine's verified Google email below once confirmed, e.g.:
+          // , 'jasmine-email@gmail.com'
+        ];
+    }
+
+    // Restrict access strictly to the single configured household ID
+    function isAllowedHousehold(householdId) {
+      return householdId == 'our-2027';
+    }
+
+    // Combined authorization guard for all household resources
+    function isAuthorizedHouseholdMember(householdId) {
+      return isAllowedMember() && isAllowedHousehold(householdId);
+    }
+
+    // Validate required fields exist on the resulting document
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Validate that the resulting document contains only allowed fields
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Validate that immutable fields have not changed on update
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // Validate a string value is within [minLen, maxLen]
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    // Validate an optional string field on a map
+    function isValidOptionalString(data, field, minLen, maxLen) {
+      return !(field in data) || isValidString(data[field], minLen, maxLen);
+    }
+
+    // Validate an optional boolean field on a map
+    function isValidOptionalBool(data, field) {
+      return !(field in data) || data[field] is bool;
+    }
+
+    // Validate YYYY-MM-DD date string format (for dueDate)
+    function isValidIsoDateString(val) {
+      return val is string &&
+        val.size() == 10 &&
+        val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    // Validate ISO 8601 timestamp string format (e.g. from Date.prototype.toISOString())
+    function isValidIsoTimestampString(val) {
+      return val is string &&
+        val.size() >= 19 &&
+        val.size() <= 40 &&
+        val.matches('^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?(Z|[+-]\\d{2}:\\d{2})$');
+    }
+
+    // Validate task link: allows empty string, full URLs, or bare domains (e.g. "bunnings.com.au"),
+    // while blocking dangerous URI schemes
+    function isSafeLink(val) {
+      return isValidString(val, 0, 2000) &&
+        (val.size() == 0 || !val.lower().matches('(?s)^\\s*(javascript|data|vbscript):.*'));
+    }
+
+    // Validate optional http(s) URL (for ntfy.serverUrl)
+    function isValidOptionalUrl(val, maxLen) {
+      return isValidString(val, 0, maxLen) &&
+        (val.size() == 0 || val.matches('^https?://.+'));
+    }
+
+    // ===============================================================
+    // Domain Validators (Called in BOTH create and update rules)
+    // ===============================================================
+
+    function isValidSubtask(st) {
+      return st is map &&
+        st.keys().hasAll(['id', 'text', 'done']) &&
+        st.keys().hasOnly(['id', 'text', 'done']) &&
+        isValidString(st.id, 1, 80) &&
+        isValidString(st.text, 1, 300) &&
+        st.done is bool;
+    }
+
+    function isValidSubtasksList(subtasks) {
+      return subtasks is list &&
+        subtasks.size() <= 50 &&
+        (subtasks.size() == 0 || isValidSubtask(subtasks[0])) &&
+        (subtasks.size() <= 1 || isValidSubtask(subtasks[subtasks.size() - 1]));
+    }
+
+    function isValidTask(data, taskId) {
+      return hasRequiredFields([
+          'id', 'title', 'notes', 'categoryId', 'assignee', 'dueDate',
+          'bucket', 'starred', 'completed', 'completedAt', 'completedBy',
+          'createdAt', 'createdBy', 'updatedAt', 'subtasks', 'link', 'budget'
+        ]) &&
+        hasOnlyAllowedFields([
+          'id', 'title', 'notes', 'categoryId', 'categoryAutoAssigned',
+          'assignee', 'dueDate', 'bucket', 'starred', 'completed',
+          'completedAt', 'completedBy', 'createdAt', 'createdBy',
+          'updatedAt', 'subtasks', 'link', 'budget'
+        ]) &&
+        isValidString(data.id, 1, 80) &&
+        data.id == taskId &&
+        isValidString(data.title, 1, 300) &&
+        isValidString(data.notes, 0, 5000) &&
+        isValidString(data.categoryId, 1, 80) &&
+        isValidOptionalBool(data, 'categoryAutoAssigned') &&
+        data.assignee in ['me', 'partner', 'both', 'unassigned'] &&
+        (data.dueDate == null || isValidIsoDateString(data.dueDate)) &&
+        data.bucket in ['brain-dump', 'this-week', 'upcoming', 'someday'] &&
+        data.starred is bool &&
+        data.completed is bool &&
+        (
+          (data.completed == false && data.completedAt == null && data.completedBy == null) ||
+          (data.completed == true && isValidIsoTimestampString(data.completedAt) && data.completedBy in ['me', 'partner'])
+        ) &&
+        isValidIsoTimestampString(data.createdAt) &&
+        data.createdBy in ['me', 'partner'] &&
+        isValidIsoTimestampString(data.updatedAt) &&
+        isValidSubtasksList(data.subtasks) &&
+        isSafeLink(data.link) &&
+        isValidString(data.budget, 0, 80);
+    }
+
+    function isValidActivity(data, activityId) {
+      return hasRequiredFields(['id', 'type', 'actor', 'taskId', 'taskTitle', 'createdAt']) &&
+        hasOnlyAllowedFields(['id', 'type', 'actor', 'taskId', 'taskTitle', 'detail', 'createdAt']) &&
+        isValidString(data.id, 1, 80) &&
+        data.id == activityId &&
+        data.type in ['added', 'completed', 'reopened', 'assigned', 'nudged', 'updated'] &&
+        data.actor in ['me', 'partner'] &&
+        isValidString(data.taskId, 1, 80) &&
+        isValidString(data.taskTitle, 1, 300) &&
+        isValidOptionalString(data, 'detail', 0, 300) &&
+        isValidIsoTimestampString(data.createdAt);
+    }
+
+    function isValidPersonProfile(profile) {
+      return profile is map &&
+        profile.keys().hasAll(['name', 'email']) &&
+        profile.keys().hasOnly(['name', 'email']) &&
+        isValidString(profile.name, 0, 80) &&
+        isValidString(profile.email, 0, 254);
+    }
+
+    function isValidCategory(cat) {
+      return cat is map &&
+        cat.keys().hasAll(['id', 'name', 'emoji', 'color', 'keywords']) &&
+        cat.keys().hasOnly(['id', 'name', 'emoji', 'color', 'keywords']) &&
+        isValidString(cat.id, 1, 80) &&
+        isValidString(cat.name, 1, 80) &&
+        isValidString(cat.emoji, 0, 16) &&
+        cat.color in ['terracotta', 'sage', 'amber', 'slate', 'plum', 'teal', 'rose', 'stone'] &&
+        cat.keywords is list &&
+        cat.keywords.size() <= 150;
+    }
+
+    function isValidCategoriesList(categories) {
+      return categories is list &&
+        categories.size() >= 1 &&
+        categories.size() <= 40 &&
+        isValidCategory(categories[0]) &&
+        (categories.size() <= 1 || isValidCategory(categories[categories.size() - 1]));
+    }
+
+    function isValidNtfyConfig(cfg) {
+      return cfg is map &&
+        cfg.keys().hasAll([
+          'enabled', 'topic', 'serverUrl',
+          'notifyOnAdd', 'notifyOnAssign', 'notifyOnComplete', 'notifyOnNudge'
+        ]) &&
+        cfg.keys().hasOnly([
+          'enabled', 'topic', 'serverUrl',
+          'notifyOnAdd', 'notifyOnAssign', 'notifyOnComplete', 'notifyOnNudge'
+        ]) &&
+        cfg.enabled is bool &&
+        isValidString(cfg.topic, 0, 120) &&
+        isValidOptionalUrl(cfg.serverUrl, 500) &&
+        cfg.notifyOnAdd is bool &&
+        cfg.notifyOnAssign is bool &&
+        cfg.notifyOnComplete is bool &&
+        cfg.notifyOnNudge is bool;
+    }
+
+    function isValidSettings(data) {
+      return hasRequiredFields(['appTitle', 'profiles', 'categories', 'learnedKeywords', 'ntfy', 'theme']) &&
+        hasOnlyAllowedFields(['appTitle', 'profiles', 'categories', 'learnedKeywords', 'ntfy', 'theme']) &&
+        isValidString(data.appTitle, 0, 100) &&
+        data.profiles is map &&
+        data.profiles.keys().hasAll(['me', 'partner']) &&
+        data.profiles.keys().hasOnly(['me', 'partner']) &&
+        isValidPersonProfile(data.profiles.me) &&
+        isValidPersonProfile(data.profiles.partner) &&
+        isValidCategoriesList(data.categories) &&
+        data.learnedKeywords is map &&
+        data.learnedKeywords.size() <= 500 &&
+        isValidNtfyConfig(data.ntfy) &&
+        data.theme in ['system', 'light', 'dark'];
+    }
+
+    // ===============================================================
+    // Default Deny Everything Outside Explicitly Matched Paths
+    // ===============================================================
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ===============================================================
+    // Household Collections
+    // ===============================================================
+
+    match /households/{householdId} {
+      // Tasks: full CRUD for verified allowlisted household members
+      match /tasks/{taskId} {
+        allow read: if isAuthorizedHouseholdMember(householdId);
+        allow create: if isAuthorizedHouseholdMember(householdId) &&
+          isValidTask(request.resource.data, taskId);
+        allow update: if isAuthorizedHouseholdMember(householdId) &&
+          isValidTask(request.resource.data, taskId) &&
+          areImmutableFieldsUnchanged(['id', 'createdAt', 'createdBy']);
+        allow delete: if isAuthorizedHouseholdMember(householdId);
+      }
+
+      // Activity feed: append-only log (ordered by createdAt desc)
+      match /activity/{activityId} {
+        allow read: if isAuthorizedHouseholdMember(householdId);
+        allow create: if isAuthorizedHouseholdMember(householdId) &&
+          isValidActivity(request.resource.data, activityId);
+        allow update, delete: if false;
+      }
+
+      // Household settings singleton document
+      match /meta/settings {
+        allow read: if isAuthorizedHouseholdMember(householdId);
+        allow create: if isAuthorizedHouseholdMember(householdId) &&
+          isValidSettings(request.resource.data);
+        allow update: if isAuthorizedHouseholdMember(householdId) &&
+          isValidSettings(request.resource.data);
+        allow delete: if false;
+      }
     }
   }
 }

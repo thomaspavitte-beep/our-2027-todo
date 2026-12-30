@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ChevronDown, ChevronRight, Moon, Search, Sparkles, Sun, X } from 'lucide-react';
+import { ChevronDown, ChevronRight, Cloud, LogIn, Moon, Search, Sparkles, Sun, X } from 'lucide-react';
 import type { Assignee, Category, Task, ViewId } from './types';
 import { useAppStore } from './store/useAppStore';
 import { CATEGORY_COLOR_STYLES, PERSON_COLOR_STYLES } from './data/categories';
@@ -285,6 +285,32 @@ export default function App() {
                   <X className="h-4 w-4" />
                 </button>
               )}
+            </div>
+          )}
+
+          {/* Firebase Sign-In Banner when cloud is configured */}
+          {store.syncStatus === 'signed-out' && (
+            <div className="paper-card animate-fade-up mb-4 flex items-center justify-between gap-3 rounded-2xl border-[#3563A8]/30 bg-[#EEF4FC] px-4 py-3 dark:border-[#213A5E] dark:bg-[#172336]">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <Cloud className="h-4 w-4 shrink-0 text-[#3563A8] dark:text-[#93BCFA]" />
+                <p className="truncate text-xs font-medium text-[#234880] dark:text-[#BFDBFE]">
+                  Sign in to sync live across devices
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => void store.handleGoogleSignIn()}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#2563EB] px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-[#1D4ED8]"
+              >
+                <LogIn className="h-3.5 w-3.5" />
+                Sign in
+              </button>
+            </div>
+          )}
+
+          {store.syncStatus === 'error' && store.syncError && (
+            <div className="mb-4 rounded-2xl border border-[#DC4469]/35 bg-[#FDF0F4] px-4 py-3 text-xs text-[#A62445] dark:border-[#5C1F31] dark:bg-[#2F161E] dark:text-[#FFA5BB]">
+              <strong>Sync paused:</strong> {store.syncError}
             </div>
           )}
 
